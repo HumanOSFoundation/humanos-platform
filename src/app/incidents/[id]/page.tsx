@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { getSignalsClient, readIncidentSignal, signalLocation, signalTitle, type Signal } from "@/lib/humanitarian-signals";
 
 type StageStatus = "completed" | "current" | "pending";
 
@@ -149,17 +150,67 @@ type LogisticsOperation = {
 };
 
 export default function IncidentPage() {
+  return (
+    <Suspense fallback={<p role="status">Loading incident…</p>}>
+      <IncidentRoute />
+    </Suspense>
+  );
+}
+
+function IncidentRoute() {
   const params = useParams();
   const searchParams = useSearchParams();
   const rawId = params?.id;
   const id = Array.isArray(rawId) ? rawId[0] : rawId ?? "INC-UNKNOWN";
+  if (searchParams.get("source") === "signals") {
+    return <SignalIncident key={id} id={id} />;
+  }
+
+  return <IncidentWorkspace key={id} id={id} />;
+}
+
+function SignalIncident({ id }: { id: string }) {
+  const [state, setState] = useState<{ signal: Signal } | { error: string }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      const db = getSignalsClient();
+      try {
+        if (!db) throw new Error("Supabase is unavailable.");
+        const { data } = await db.auth.getSession();
+        if (!data.session) {
+          if (!controller.signal.aborted) setState({ error: "Sign in to view this incident." });
+          return;
+        }
+        const signal = await readIncidentSignal(db, id, controller.signal);
+        if (!controller.signal.aborted) setState({ signal });
+      } catch {
+        if (!controller.signal.aborted) setState({ error: "Could not load this incident." });
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [id]);
+
+  if (!state) return <p role="status">Loading incident…</p>;
+  if ("error" in state) return (
+    <main className="space-y-3 p-8">
+      <p role="alert">{state.error}</p>
+      <Link className="underline" href="/signals">Back to Humanitarian Signals</Link>
+    </main>
+  );
+  return <IncidentWorkspace id={id} intake={state.signal} />;
+}
+
+function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
+  const searchParams = useSearchParams();
   const operatorName = "Ricardo Lara";
-  const signal = searchParams.get("signal") ?? `SIG-${id.replace(/^INC-/, "")}`;
-  const title = searchParams.get("title") ?? "HumanOS Incident Workspace";
-  const severity = searchParams.get("severity") ?? "High";
-  const location = searchParams.get("location") ?? "Unknown Location";
+  const signal = intake?.reference ?? searchParams.get("signal") ?? `SIG-${id.replace(/^INC-/, "")}`;
+  const title = intake ? signalTitle(intake) : searchParams.get("title") ?? "HumanOS Incident Workspace";
+  const severity = intake ? intake.priority || "Unspecified" : searchParams.get("severity") ?? "High";
+  const location = (intake ? signalLocation(intake) : searchParams.get("location")) || "Unknown Location";
   const description =
-    searchParams.get("description") ?? "No description available for this incident.";
+    (intake ? intake.description : searchParams.get("description")) ?? "No description available for this incident.";
   const status = "OPEN";
   const assignedTo = "Unassigned";
   const createdBy = "HumanOS";
@@ -2983,6 +3034,7 @@ export default function IncidentPage() {
                   </div>
                 ) : activeTab === "Resources" ? (
                   <div style={{ display: "grid", gap: "16px" }}>
+                    <Link className="text-sm text-teal-300 underline" href="/resources">Browse registered offers in Resources</Link>
                     <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "12px" }}>
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "12px" }}>
                         {[

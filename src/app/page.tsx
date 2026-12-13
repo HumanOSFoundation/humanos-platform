@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import HumanitarianSignals from "@/components/signals/HumanitarianSignals";
 
 const HumanitarianMap = dynamic(
@@ -149,7 +150,11 @@ export default function Home() {
             OPERATIONS
           </p>
 
-          {menuItems.map((item, index) => (
+          {menuItems.map((item, index) => item === "Resources" ? (
+            <Link key={item} href="/resources" className="mb-[5px] block rounded-lg px-3.5 py-3 text-sm text-slate-300">
+              Resources
+            </Link>
+          ) : (
             <div
               key={item}
               style={{
@@ -234,6 +239,7 @@ export default function Home() {
             ))}
           </div>
 <HumanitarianMap />
+
 <HumanitarianSignals />
           <div
             style={{display: "none",
