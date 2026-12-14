@@ -613,6 +613,10 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
     "Timeline",
   ] as const;
 
+  const visibleTabs = intake ? tabItems.filter((tab) =>
+    tab !== "Organizations" && tab !== "Tasks" && tab !== "Documents"
+  ) : tabItems;
+
   const [activeTab, setActiveTab] = useState<(typeof tabItems)[number]>("Overview");
 
   const initialNeeds = intake ? [{
@@ -2700,7 +2704,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                   background: "#091d2c",
                 }}
               >
-                {tabItems.map((tab) => (
+                {visibleTabs.map((tab) => (
                   <button
                     key={tab}
                     type="button"
@@ -2986,10 +2990,10 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                           Incident Needs
                         </h2>
                         <p style={{ color: "#cbd5e1", marginTop: "10px", maxWidth: "680px" }}>
-                          Register and manage operational needs linked to this incident.
+                          {intake ? "Review the originating request and its assigned resources." : "Register and manage operational needs linked to this incident."}
                         </p>
                       </div>
-                      <button
+                      {!intake && <button
                         type="button"
                         onClick={openAddNeed}
                         style={{
@@ -3004,7 +3008,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                         }}
                       >
                         + Add Need
-                      </button>
+                      </button>}
                     </div>
 
                     <div
