@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { getSignalsClient, readIncidentSignal, signalLocation, signalTitle, type Signal } from "@/lib/humanitarian-signals";
+import { getSignalsClient, readIncidentSignal, signalLocation, signalTitle, type Signal, type IncidentStageCompletion } from "@/lib/humanitarian-signals";
 
 type StageStatus = "completed" | "current" | "pending";
 
@@ -237,11 +237,11 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
     { title: "Closure", status: "pending" },
   ];
 
-  const [workflowStages, setWorkflowStages] = useState<WorkflowStage[]>(
+  const [localWorkflowStages, setWorkflowStages] = useState<WorkflowStage[]>(
     initialWorkflowStages,
   );
 
-  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([
+  const [localTimelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([
     {
       title: "Signal received",
       detail: `Origin signal ${signal} was received and ingested into the workspace.`,
@@ -259,14 +259,74 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
     },
   ]);
 
+  const [savedStages, setSavedStages] = useState<IncidentStageCompletion[]>();
+  const [workflowError, setWorkflowError] = useState("");
+  const [savingWorkflow, setSavingWorkflow] = useState(false);
+
+  useEffect(() => {
+    if (!intake) return;
+    const controller = new AbortController();
+    async function loadWorkflow() {
+      try {
+        const db = getSignalsClient();
+        if (!db) throw new Error();
+        const { data, error } = await db.rpc("humanos_incident_workflow", {
+          p_incident_id: id,
+          p_complete_stage: null,
+        }).abortSignal(controller.signal);
+        if (error) throw error;
+        if (!controller.signal.aborted) setSavedStages(data ?? []);
+      } catch {
+        if (!controller.signal.aborted) setWorkflowError("Could not load saved workflow. Reload to try again.");
+      }
+    }
+    void loadWorkflow();
+    return () => controller.abort();
+  }, [id, intake]);
+
+  const nextStageIndex = (savedStages?.at(-1)?.stage_index ?? 2) + 1;
+  const workflowStages = intake ? initialWorkflowStages.map((stage, index): WorkflowStage => ({
+    ...stage,
+    status: index < nextStageIndex ? "completed" : index === nextStageIndex ? "current" : "pending",
+  })) : localWorkflowStages;
+  const timelineEvents = [
+    ...(savedStages ?? []).slice().reverse().map(({ stage_index, completed_at }) => ({
+      title: `${initialWorkflowStages[stage_index].title} completed`,
+      detail: "Stage completed in the operational workflow.",
+      time: formatDateTime(completed_at),
+    })),
+    ...localTimelineEvents,
+  ];
+
   const completedCount = workflowStages.filter((stage) => stage.status === "completed").length;
   const totalStages = workflowStages.length;
   const progressPercentage = Math.round((completedCount / totalStages) * 100);
   const workflowCompleted = completedCount === totalStages;
 
-  const completeCurrentStage = () => {
+  const completeCurrentStage = async () => {
     const currentIndex = workflowStages.findIndex((stage) => stage.status === "current");
     if (currentIndex === -1) {
+      return;
+    }
+
+    if (intake) {
+      if (!savedStages || savingWorkflow) return;
+      setSavingWorkflow(true);
+      setWorkflowError("");
+      try {
+        const db = getSignalsClient();
+        if (!db) throw new Error();
+        const { data, error } = await db.rpc("humanos_incident_workflow", {
+          p_incident_id: id,
+          p_complete_stage: currentIndex,
+        });
+        if (error) throw error;
+        setSavedStages(data ?? []);
+      } catch {
+        setWorkflowError("Could not confirm the update. Try again or reload to check the saved stage.");
+      } finally {
+        setSavingWorkflow(false);
+      }
       return;
     }
 
@@ -2767,7 +2827,9 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                                   }}
                                 >
                                   <div style={{ fontWeight: 700, color: "#f8fafc" }}>{stage.title}</div>
-                                  {isCurrent ? (
+                                  {isCurrent && workflowError && <p role="alert">{workflowError}</p>}
+                                {isCurrent && intake && !savedStages && !workflowError && <p role="status">Loading saved workflow…</p>}
+                                {isCurrent ? (
                                     <span
                                       style={{
                                         padding: "4px 10px",
@@ -2795,6 +2857,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                                   <button
                                     type="button"
                                     onClick={completeCurrentStage}
+                                    disabled={Boolean(intake && (!savedStages || savingWorkflow))}
                                     style={{
                                       marginTop: "14px",
                                       padding: "10px 14px",
@@ -2807,7 +2870,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                                       cursor: "pointer",
                                     }}
                                   >
-                                    Complete Current Step
+                                    {savingWorkflow ? "Saving…" : "Complete Current Step"}
                                   </button>
                                 ) : null}
                               </div>

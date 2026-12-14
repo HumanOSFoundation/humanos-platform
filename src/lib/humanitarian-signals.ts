@@ -54,6 +54,8 @@ export function signalAction(row: Signal) {
   return workflow[row.status];
 }
 
+export type IncidentStageCompletion = { stage_index: number; completed_at: string };
+
 type SignalsDatabase = {
   public: {
     Tables: Record<never, never>;
@@ -78,6 +80,10 @@ type SignalsDatabase = {
       humanos_advance_signal: {
         Args: { p_reference: string; p_expected_status: SignalStatus; p_next_status: SignalStatus };
         Returns: Signal[];
+      };
+      humanos_incident_workflow: {
+        Args: { p_incident_id: string; p_complete_stage: number | null };
+        Returns: IncidentStageCompletion[];
       };
       humanos_get_incident_signal: {
         Args: { p_incident_id: string };
