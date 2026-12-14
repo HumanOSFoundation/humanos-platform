@@ -81,6 +81,10 @@ type SignalsDatabase = {
         Args: { p_reference: string; p_expected_status: SignalStatus; p_next_status: SignalStatus };
         Returns: Signal[];
       };
+      humanos_find_incident_resource_candidates: {
+        Args: { p_incident_id: string };
+        Returns: Signal[];
+      };
       humanos_incident_workflow: {
         Args: { p_incident_id: string; p_complete_stage: number | null };
         Returns: IncidentStageCompletion[];

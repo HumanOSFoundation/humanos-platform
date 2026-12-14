@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import IncidentResourceCandidates from "@/components/signals/IncidentResourceCandidates";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { getSignalsClient, readIncidentSignal, signalLocation, signalTitle, type Signal, type IncidentStageCompletion } from "@/lib/humanitarian-signals";
@@ -3103,6 +3104,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                         ))}
                       </div>
                     </div>
+                    {intake && <IncidentResourceCandidates key={id} incidentId={id} />}
                   </div>
                 ) : activeTab === "Resources" ? (
                   <div style={{ display: "grid", gap: "16px" }}>
