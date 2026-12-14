@@ -3106,6 +3106,15 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                     </div>
                     {intake && <IncidentResourceCandidates key={id} incidentId={id} />}
                   </div>
+                ) : activeTab === "Resources" && intake ? (
+                  <div className="grid gap-4">
+                    <IncidentResourceCandidates key={id} incidentId={id} searchOnOpen />
+                    <section className="space-y-2 rounded-xl border border-[#203b50] bg-[#091d2c] p-4">
+                      <h3 className="font-semibold text-slate-50">Assigned resources</h3>
+                      <p className="text-sm text-slate-300">No resources have been assigned to this incident.</p>
+                    </section>
+                    <Link className="text-sm text-teal-300 underline" href="/resources">Browse all registered offers</Link>
+                  </div>
                 ) : activeTab === "Resources" ? (
                   <div style={{ display: "grid", gap: "16px" }}>
                     <Link className="text-sm text-teal-300 underline" href="/resources">Browse registered offers in Resources</Link>

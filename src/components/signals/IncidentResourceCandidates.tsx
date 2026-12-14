@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import { getSignalsClient, signalLocation, signalTitle, type Signal } from "@/lib/humanitarian-signals";
 
-export default function IncidentResourceCandidates({ incidentId }: { incidentId: string }) {
+export default function IncidentResourceCandidates({ incidentId, searchOnOpen = false }: { incidentId: string; searchOnOpen?: boolean }) {
   const [result, setResult] = useState<{ rows: Signal[] } | { error: string }>();
-  const [search, setSearch] = useState(0);
+  const [search, setSearch] = useState(searchOnOpen ? 1 : 0);
 
   useEffect(() => {
     if (!search) return;
