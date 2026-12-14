@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useState } from "react";
 import HumanitarianSignals from "@/components/signals/HumanitarianSignals";
 
 const HumanitarianMap = dynamic(
@@ -22,30 +23,6 @@ const menuItems = [
   "Reports",
 ];
 
-const priorities = [
-  {
-    level: "CRITICAL",
-    location: "Caribbean Region",
-    issue: "Medical support capacity required",
-    time: "Immediate attention",
-    color: "#ef4444",
-  },
-  {
-    level: "HIGH",
-    location: "Central America",
-    issue: "Temporary shelter gap detected",
-    time: "Review within 2 hours",
-    color: "#f59e0b",
-  },
-  {
-    level: "MONITOR",
-    location: "Northern South America",
-    issue: "Weather conditions evolving",
-    time: "Updated 8 minutes ago",
-    color: "#38bdf8",
-  },
-];
-
 const activity = [
   "Humanitarian signal received",
   "Organization capability updated",
@@ -54,6 +31,7 @@ const activity = [
 ];
 
 export default function Home() {
+  const [prioritiesTarget, setPrioritiesTarget] = useState<HTMLDivElement | null>(null);
   return (
     <main
       style={{
@@ -107,7 +85,6 @@ export default function Home() {
           }}
         >
           <span>System Operational</span>
-          <span>Alerts 3</span>
 
           <div
             style={{
@@ -190,7 +167,7 @@ export default function Home() {
                 margin: "8px 0 0",
               }}
             >
-              Three operations currently require attention.
+              Review incoming requests and offers.
             </p>
           </div>
 
@@ -240,7 +217,7 @@ export default function Home() {
           </div>
 <HumanitarianMap />
 
-<HumanitarianSignals />
+<HumanitarianSignals prioritiesTarget={prioritiesTarget} />
           <div
             style={{display: "none",
               height: "430px",
@@ -402,71 +379,7 @@ export default function Home() {
             background: "#081b2b",
           }}
         >
-          <div
-            style={{
-              fontSize: "12px",
-              color: "#94a3b8",
-              letterSpacing: "1.5px",
-              marginBottom: "16px",
-            }}
-          >
-            AI OPERATIONAL PRIORITIES
-          </div>
-
-          {priorities.map((priority) => (
-            <div
-              key={priority.location}
-              style={{
-                padding: "16px",
-                marginBottom: "13px",
-                borderRadius: "12px",
-                border: "1px solid #203b50",
-                background: "#0d2639",
-              }}
-            >
-              <div
-                style={{
-                  color: priority.color,
-                  fontSize: "11px",
-                  fontWeight: 700,
-                  letterSpacing: "1px",
-                }}
-              >
-                {priority.level}
-              </div>
-
-              <div
-                style={{
-                  fontSize: "16px",
-                  marginTop: "8px",
-                  fontWeight: 600,
-                }}
-              >
-                {priority.location}
-              </div>
-
-              <div
-                style={{
-                  color: "#cbd5e1",
-                  fontSize: "13px",
-                  marginTop: "7px",
-                  lineHeight: 1.5,
-                }}
-              >
-                {priority.issue}
-              </div>
-
-              <div
-                style={{
-                  color: "#64748b",
-                  fontSize: "11px",
-                  marginTop: "9px",
-                }}
-              >
-                {priority.time}
-              </div>
-            </div>
-          ))}
+          <div ref={setPrioritiesTarget} />
 
           <button
             type="button"

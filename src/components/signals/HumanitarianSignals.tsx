@@ -1,8 +1,9 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   advanceSignal,
   getSignalsClient,
@@ -21,7 +22,7 @@ import {
 
 const buttonStyle = "rounded-md border border-[#315469] px-3 py-2 text-sm disabled:opacity-40";
 
-export default function HumanitarianSignals({ resources = false }: { resources?: boolean }) {
+export default function HumanitarianSignals({ resources = false, prioritiesTarget }: { resources?: boolean; prioritiesTarget?: HTMLDivElement | null }) {
   const [db, setDb] = useState<SignalsClient>();
   const [userId, setUserId] = useState<string | null>();
   const configError = !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -45,7 +46,11 @@ export default function HumanitarianSignals({ resources = false }: { resources?:
       {configError && <p role="alert">Supabase is unavailable. Check the app configuration.</p>}
       {!configError && (!db || userId === undefined) && <p role="status">Checking session…</p>}
       {db && userId === null && <OperatorSignIn db={db} />}
-      {db && userId && <SignalInbox key={userId} db={db} resources={resources} />}
+      {prioritiesTarget && !userId && createPortal(
+        <OperationalPriorities message={configError ? "Signals unavailable." : userId === null ? "Sign in to see operational priorities." : "Checking session…"} />,
+        prioritiesTarget,
+      )}
+      {db && userId && <SignalInbox key={userId} db={db} resources={resources} prioritiesTarget={prioritiesTarget} />}
     </section>
   );
 }
@@ -91,8 +96,9 @@ function OperatorSignIn({ db }: { db: SignalsClient }) {
   );
 }
 
-function SignalInbox({ db, resources }: { db: SignalsClient; resources: boolean }) {
+function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; resources: boolean; prioritiesTarget?: HTMLDivElement | null }) {
   const router = useRouter();
+  const detailsRef = useRef<HTMLElement>(null);
   const [page, setPage] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState<{ page: number; rows: Signal[]; hasNext: boolean }>();
@@ -148,6 +154,12 @@ function SignalInbox({ db, resources }: { db: SignalsClient; resources: boolean 
   const selected = current?.rows.find((row) => row.reference === selectedReference) ?? current?.rows[0];
   const action = !resources && selected && signalAction(selected);
 
+  function selectSignal(reference: string) {
+    if (selected?.reference !== reference) setSubmissionReference(undefined);
+    setSelectedReference(reference);
+    setActionError("");
+  }
+
   function changePage(nextPage: number) {
     setLoadError("");
     setActionError("");
@@ -186,6 +198,18 @@ function SignalInbox({ db, resources }: { db: SignalsClient; resources: boolean 
 
   return (
     <>
+      {prioritiesTarget && createPortal(
+        <OperationalPriorities
+          rows={current?.rows}
+          message={loadError || (!current ? "Loading signals…" : undefined)}
+          pending={pending}
+          onSelect={(reference) => {
+            selectSignal(reference);
+            detailsRef.current?.focus();
+          }}
+        />,
+        prioritiesTarget,
+      )}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <button type="button" className={buttonStyle} onClick={() => setRefresh((value) => value + 1)} disabled={pending}>Refresh</button>
         <button type="button" className={buttonStyle} onClick={() => void signOut()} disabled={pending}>Sign out</button>
@@ -202,11 +226,7 @@ function SignalInbox({ db, resources }: { db: SignalsClient; resources: boolean 
                 type="button"
                 aria-pressed={selected?.reference === row.reference}
                 disabled={pending}
-                onClick={() => {
-                  if (selected?.reference !== row.reference) setSubmissionReference(undefined);
-                  setSelectedReference(row.reference);
-                  setActionError("");
-                }}
+                onClick={() => selectSignal(row.reference)}
                 className="grid w-full gap-1 break-words rounded-lg border border-[#203b50] bg-[#0a2031] p-3 text-left aria-pressed:border-teal-300 aria-pressed:bg-[#0f2d42]"
               >
                 <span className="flex flex-wrap gap-x-2 text-sm">
@@ -221,7 +241,7 @@ function SignalInbox({ db, resources }: { db: SignalsClient; resources: boolean 
           ))}
         </ul>
         {selected && (
-          <aside className="min-w-0 break-words rounded-lg border border-[#203b50] bg-[#091d2c] p-4">
+          <aside ref={detailsRef} tabIndex={-1} className="min-w-0 break-words rounded-lg border border-[#203b50] bg-[#091d2c] p-4">
             <h3 className="text-lg font-semibold">{signalTitle(selected)}</h3>
             {selected.description && <p className="my-3 whitespace-pre-wrap text-sm text-slate-300">{selected.description}</p>}
             <dl className="my-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm text-slate-300">
@@ -325,5 +345,64 @@ function SubmissionDetails({ db, reference }: { db: SignalsClient; reference: st
         </section>
       ))}
     </div>
+  );
+}
+
+const urgencyOrder = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
+
+function reportedUrgency(row: Signal) {
+  return row.priority?.trim().toUpperCase() ?? "";
+}
+
+function urgencyRank(row: Signal) {
+  const index = urgencyOrder.indexOf(reportedUrgency(row));
+  return index < 0 ? urgencyOrder.length : index;
+}
+
+function OperationalPriorities({ rows = [], message, pending, onSelect }: {
+  rows?: Signal[];
+  message?: string;
+  pending?: boolean;
+  onSelect?: (reference: string) => void;
+}) {
+  const needs = rows.filter((row) => row.kind === "Need" && row.status !== "Converted to Incident");
+  needs.sort((left, right) => urgencyRank(left) - urgencyRank(right));
+
+  return (
+    <section aria-label="Operational priorities" className="break-words text-slate-100">
+      <h2 className="text-xs tracking-widest text-slate-400">OPERATIONAL PRIORITIES</h2>
+      {message ? <p className="mt-3 text-sm text-slate-300" role="status">{message}</p> : (
+        <>
+          <p className="my-3 text-xs text-slate-400">Requests on this inbox page, ordered by reported urgency.</p>
+          {!needs.length && <p className="text-sm text-slate-300">No open requests on this page.</p>}
+          {needs.slice(0, 3).map((need) => {
+            const urgency = urgencyOrder.includes(reportedUrgency(need)) ? reportedUrgency(need) : "";
+            const location = signalLocation(need);
+            const offer = rows.find((row) =>
+              row.kind === "Offer" && need.help_type && row.help_type === need.help_type &&
+              location && signalLocation(row).toLowerCase() === location.toLowerCase()
+            );
+            return (
+              <article key={need.reference} className="mb-3 space-y-2 rounded-xl border border-[#203b50] bg-[#0d2639] p-4">
+                <p className="text-xs font-bold text-amber-300">{urgency ? `REPORTED ${urgency}` : "URGENCY NOT REPORTED"}</p>
+                <h3 className="font-semibold">{signalTitle(need)}</h3>
+                <p className="text-sm text-slate-300">{location || "Location not reported"} · {need.status}</p>
+                {offer && (
+                  <p className="text-xs text-slate-300">
+                    Potential match by category and location.{" "}
+                    <button type="button" disabled={pending} className="text-teal-300 underline" onClick={() => onSelect?.(offer.reference)}>
+                      Open offer {offer.reference}
+                    </button>
+                  </p>
+                )}
+                <button type="button" disabled={pending} className="text-sm text-teal-300 underline" onClick={() => onSelect?.(need.reference)}>
+                  Open request {need.reference}
+                </button>
+              </article>
+            );
+          })}
+        </>
+      )}
+    </section>
   );
 }
