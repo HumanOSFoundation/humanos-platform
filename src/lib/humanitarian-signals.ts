@@ -74,6 +74,10 @@ export type AiPriority = {
   priority: string; reason: string; verify: string; incident_id: string | null;
 };
 
+export type IncidentDispatchPlan = {
+  resource_reference: string; origin: string; destination: string; planned_date: string; planned_at: string;
+};
+
 type SignalsDatabase = {
   public: {
     Tables: Record<never, never>;
@@ -113,6 +117,10 @@ type SignalsDatabase = {
       };
       humanos_list_map_incidents: { Args: Record<never, never>; Returns: MapIncident[] };
       humanos_list_ai_priorities: { Args: Record<never, never>; Returns: AiPriority[] };
+      humanos_incident_dispatch_plans: {
+        Args: { p_incident_id: string; p_resource_reference?: string; p_origin?: string; p_destination?: string; p_planned_date?: string };
+        Returns: IncidentDispatchPlan[];
+      };
       humanos_incident_assignments: {
         Args: { p_incident_id: string; p_resource_reference?: string; p_required?: number; p_offered?: number; p_assigned?: number; p_unit?: string };
         Returns: IncidentAssignment[];

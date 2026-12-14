@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import IncidentDispatchPlanning from "@/components/signals/IncidentDispatchPlanning";
 import IncidentMapLocation from "@/components/map/IncidentMapLocation";
 import IncidentResourceCandidates from "@/components/signals/IncidentResourceCandidates";
 import { useParams, useSearchParams } from "next/navigation";
@@ -4111,6 +4112,8 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                       ))}
                     </div>
                   </div>
+                ) : activeTab === "Logistics" && intake ? (
+                  <IncidentDispatchPlanning key={id} incidentId={id} assignments={assignments} assignmentLoadError={assignmentLoadError} />
                 ) : activeTab === "Logistics" ? (
                   <div style={{ display: "grid", gap: "18px" }}>
                     <div style={{ padding: "20px", borderRadius: "16px", border: "1px solid #203b50", background: "#0d2639", display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "18px", alignItems: "start" }}>
