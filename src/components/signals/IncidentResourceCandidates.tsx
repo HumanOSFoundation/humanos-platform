@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { getSignalsClient, signalLocation, signalTitle, type Signal } from "@/lib/humanitarian-signals";
+import { useEffect, useState, type FormEvent } from "react";
+import { getSignalsClient, signalLocation, signalTitle, type Signal, type IncidentAssignment } from "@/lib/humanitarian-signals";
 
-export default function IncidentResourceCandidates({ incidentId, searchOnOpen = false }: { incidentId: string; searchOnOpen?: boolean }) {
+export default function IncidentResourceCandidates({ incidentId, searchOnOpen = false, assignments, onAssigned }: {
+  incidentId: string;
+  searchOnOpen?: boolean;
+  assignments?: IncidentAssignment[];
+  onAssigned: (assignments: IncidentAssignment[]) => void;
+}) {
   const [result, setResult] = useState<{ rows: Signal[] } | { error: string }>();
   const [selectedReference, setSelectedReference] = useState<string>();
   const [search, setSearch] = useState(searchOnOpen ? 1 : 0);
@@ -62,6 +67,10 @@ export default function IncidentResourceCandidates({ incidentId, searchOnOpen = 
                       </div>
                     ))}
                   </dl>
+                  {assignments && (assignments.some((item) => item.resource_reference === offer.reference)
+                    ? <p role="status" className="text-teal-200">Assigned to this incident.</p>
+                    : <AssignOffer key={offer.reference} incidentId={incidentId} reference={offer.reference}
+                        existing={assignments[0]} onAssigned={onAssigned} />)}
                 </div>
               )}
             </li>
@@ -69,5 +78,72 @@ export default function IncidentResourceCandidates({ incidentId, searchOnOpen = 
         </ul> : <p role="status" className="text-sm text-slate-300">No matching registered offers found.</p>
       )}
     </section>
+  );
+}
+
+function AssignOffer({ incidentId, reference, existing, onAssigned }: {
+  incidentId: string;
+  reference: string;
+  existing?: IncidentAssignment;
+  onAssigned: (assignments: IncidentAssignment[]) => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  async function assign(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const db = getSignalsClient();
+    if (!db) return;
+    const fields = new FormData(event.currentTarget);
+    setPending(true);
+    setError("");
+    try {
+      const { data, error } = await db.rpc("humanos_incident_assignments", {
+        p_incident_id: incidentId,
+        p_resource_reference: reference,
+        p_required: Number(fields.get("required")),
+        p_offered: Number(fields.get("offered")),
+        p_assigned: Number(fields.get("assigned")),
+        p_unit: String(fields.get("unit")),
+      });
+      if (error) {
+        setError(error.code === "P0001" ? error.message : "Could not save the assignment. Try again.");
+        return;
+      }
+      onAssigned(data ?? []);
+    } catch {
+      setError("Could not confirm the assignment. Try again or reload.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const inputStyle = "rounded border border-[#315469] bg-[#0a2031] p-2";
+  return (
+    <form onSubmit={assign}>
+      <fieldset disabled={pending} className="grid gap-2">
+        <legend className="mb-2 font-semibold">Confirm allocation</legend>
+        {[
+          { name: "required", label: "Required quantity", value: existing?.required_quantity },
+          { name: "offered", label: "Confirmed offer quantity" },
+          { name: "assigned", label: "Quantity to assign" },
+        ].map(({ name, label, value }) => (
+          <label key={name} className="grid gap-1">
+            {label}
+            <input name={name} type="number" min="0.001" step="0.001" required defaultValue={value}
+              readOnly={value !== undefined} className={inputStyle} />
+          </label>
+        ))}
+        <label className="grid gap-1">
+          Common unit (e.g., liters)
+          <input name="unit" required maxLength={30} defaultValue={existing?.unit} readOnly={Boolean(existing)} className={inputStyle} />
+        </label>
+        <button className="w-fit rounded border border-teal-600 px-3 py-2 text-teal-200" type="submit">
+          {pending ? "Saving…" : "Assign resource"}
+        </button>
+        {error && <p role="alert" className="text-rose-300">{error}</p>}
+      </fieldset>
+    </form>
   );
 }

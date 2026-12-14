@@ -56,6 +56,14 @@ export function signalAction(row: Signal) {
 
 export type IncidentStageCompletion = { stage_index: number; completed_at: string };
 
+export type IncidentAssignment = {
+  resource_reference: string;
+  required_quantity: number;
+  offered_quantity: number;
+  assigned_quantity: number;
+  unit: string;
+};
+
 type SignalsDatabase = {
   public: {
     Tables: Record<never, never>;
@@ -84,6 +92,10 @@ type SignalsDatabase = {
       humanos_find_incident_resource_candidates: {
         Args: { p_incident_id: string };
         Returns: Signal[];
+      };
+      humanos_incident_assignments: {
+        Args: { p_incident_id: string; p_resource_reference?: string; p_required?: number; p_offered?: number; p_assigned?: number; p_unit?: string };
+        Returns: IncidentAssignment[];
       };
       humanos_incident_workflow: {
         Args: { p_incident_id: string; p_complete_stage: number | null };

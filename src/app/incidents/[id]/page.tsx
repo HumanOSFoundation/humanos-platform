@@ -4,7 +4,7 @@ import Link from "next/link";
 import IncidentResourceCandidates from "@/components/signals/IncidentResourceCandidates";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { getSignalsClient, readIncidentSignal, signalLocation, signalTitle, type Signal, type IncidentStageCompletion } from "@/lib/humanitarian-signals";
+import { getSignalsClient, readIncidentSignal, signalLocation, signalTitle, type Signal, type IncidentStageCompletion, type IncidentAssignment } from "@/lib/humanitarian-signals";
 
 type StageStatus = "completed" | "current" | "pending";
 
@@ -259,6 +259,23 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
       time: intake ? "—" : "Just now",
     },
   ]);
+
+  const [assignments, setAssignments] = useState<IncidentAssignment[]>();
+  const [assignmentLoadError, setAssignmentLoadError] = useState(false);
+
+  useEffect(() => {
+    if (!intake) return;
+    const db = getSignalsClient();
+    if (!db) return;
+    const controller = new AbortController();
+    void db.rpc("humanos_incident_assignments", { p_incident_id: id })
+      .abortSignal(controller.signal).then(({ data, error }) => {
+        if (controller.signal.aborted) return;
+        if (error) setAssignmentLoadError(true);
+        else setAssignments(data ?? []);
+      });
+    return () => controller.abort();
+  }, [id, intake]);
 
   const [savedStages, setSavedStages] = useState<IncidentStageCompletion[]>();
   const [workflowError, setWorkflowError] = useState("");
@@ -1174,7 +1191,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
   const totalInTransitQty = resources.reduce((sum, r) => sum + getResourceInTransitQty(r), 0);
   const totalDeliveredQty = resources.reduce((sum, r) => sum + getResourceDeliveredQty(r), 0);
   const unavailableCount = resources.filter((r) => r.availability === "Unavailable").length;
-  const resourcesAssignedCount = resources.filter((r) => r.availability === "Reserved" || r.availability === "Dispatch Ordered").length;
+  const resourcesAssignedCount = intake ? assignments?.length ?? "—" : resources.filter((r) => r.availability === "Reserved" || r.availability === "Dispatch Ordered").length;
 
   const approvedCount = resources.filter((r) => r.availability === "Reserved" || String(((r as any).operatorDecision || "")).toLowerCase().includes("approved")).length;
 
@@ -3065,7 +3082,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                             <div>{row.category}</div>
                             <div>{row.description}</div>
                             <div>
-                              {row.quantity} {row.unit}
+                              {intake && row.id === intake.reference && assignments?.length ? `${assignments[0].required_quantity} ${assignments[0].unit}` : [row.quantity, row.unit].filter(Boolean).join(" ") || "—"}
                             </div>
                             <div>
                               <span
@@ -3113,10 +3130,24 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                   </div>
                 ) : activeTab === "Resources" && intake ? (
                   <div className="grid gap-4">
-                    <IncidentResourceCandidates key={id} incidentId={id} searchOnOpen />
+                    <IncidentResourceCandidates key={id} incidentId={id} searchOnOpen assignments={assignments} onAssigned={setAssignments} />
                     <section className="space-y-2 rounded-xl border border-[#203b50] bg-[#091d2c] p-4">
                       <h3 className="font-semibold text-slate-50">Assigned resources</h3>
-                      <p className="text-sm text-slate-300">No resources have been assigned to this incident.</p>
+                      {assignmentLoadError && <p role="alert">Could not load assignments. Reload to try again.</p>}
+                      {!assignments && !assignmentLoadError && <p role="status">Loading assignments…</p>}
+                      {assignments?.length === 0 && <p className="text-sm text-slate-300">No resources have been assigned to this incident.</p>}
+                      {!!assignments?.length && (
+                        <>
+                          <ul className="text-sm text-slate-300">
+                            {assignments.map((item) => (
+                              <li key={item.resource_reference}>{item.resource_reference} · {item.assigned_quantity} {item.unit}</li>
+                            ))}
+                          </ul>
+                          <p className="text-sm text-slate-300">
+                            Remaining to assign: {Number((assignments[0].required_quantity - assignments.reduce((sum, item) => sum + item.assigned_quantity, 0)).toFixed(3))} {assignments[0].unit}
+                          </p>
+                        </>
+                      )}
                     </section>
                     <Link className="text-sm text-teal-300 underline" href="/resources">Browse all registered offers</Link>
                   </div>
