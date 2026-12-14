@@ -50,7 +50,7 @@ export default function HumanitarianSignals({ resources = false, prioritiesTarge
 
   return (
     <section aria-label={resources ? "Resources" : "Humanitarian Signals"} className="mt-[18px] rounded-xl border border-[#203b50] bg-[#0d2639] p-[18px] text-slate-50">
-      <h2 className="mb-4 text-lg font-semibold">{resources ? "Registered Offers" : "Signals and incident follow-up"}</h2>
+      <h2 className="mb-4 text-lg font-semibold">{resources ? "Registered Offers" : prioritiesTarget ? "Operations overview" : "Signals and incident follow-up"}</h2>
       {configError && <p role="alert">Supabase is unavailable. Check the app configuration.</p>}
       {!configError && (!db || userId === undefined) && <p role="status">Checking session…</p>}
       {db && userId === null && <OperatorSignIn db={db} />}
@@ -107,7 +107,8 @@ function OperatorSignIn({ db }: { db: SignalsClient }) {
 function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; resources: boolean; prioritiesTarget?: HTMLDivElement | null }) {
   const router = useRouter();
   const detailsRef = useRef<HTMLElement>(null);
-  const [filter, setFilter] = useState<"all" | "review" | "incidents" | "resources">("all");
+  const showDashboard = Boolean(prioritiesTarget);
+  const [filter, setFilter] = useState<"all" | "review" | "resources">("all");
   const [page, setPage] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState<{ page: number; rows: Signal[]; hasNext: boolean }>();
@@ -126,7 +127,7 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
       if (inFlight) return;
       inFlight = true;
       try {
-        const next = await readSignals(db, page, controller.signal, resources);
+        const next = await readSignals(db, page, controller.signal, resources, showDashboard);
         if (controller.signal.aborted) return;
 
         setLoadError("");
@@ -157,7 +158,7 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
       window.clearInterval(interval);
       window.removeEventListener("focus", load);
     };
-  }, [db, page, pending, refresh, resources]);
+  }, [db, page, pending, refresh, resources, showDashboard]);
 
   const [mapIncidents, setMapIncidents] = useState<MapIncident[]>();
   const [aiPriorities, setAiPriorities] = useState<AiPriority[]>();
@@ -165,7 +166,6 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
   const [progressError, setProgressError] = useState(false);
   const [mapError, setMapError] = useState("");
   const [prioritiesError, setPrioritiesError] = useState("");
-  const showDashboard = Boolean(prioritiesTarget);
 
   useEffect(() => {
     if (!showDashboard) return;
@@ -219,12 +219,9 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
   const groups = {
     all: rows,
     review: rows.filter(needsReview),
-    incidents: rows.filter((row) => row.incident_id),
     resources: rows.filter((row) => row.resource_reference),
   };
-  const visible = filter === "all" && prioritiesTarget
-    ? [...groups.review, ...rows.filter((row) => !needsReview(row))]
-    : groups[filter];
+  const visible = groups[filter];
   const selected = visible.find((row) => row.reference === selectedReference) ?? visible[0];
   const action = !resources && selected && signalAction(selected);
 
@@ -353,12 +350,12 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
       {loadError && <p role="alert" className="mb-3 text-sm text-rose-300">{loadError}</p>}
       {actionError && <p role="alert" className="mb-3 text-sm text-rose-300">{actionError}</p>}
       {!current && !loadError && <p role="status">{resources ? "Loading resources…" : "Loading signals…"}</p>}
-      {current?.rows.length === 0 && <p role="status">{resources ? "No offers registered as resources." : "No humanitarian signals received."}</p>}
+      {current?.rows.length === 0 && <p role="status">{resources ? "No offers registered as resources." : showDashboard ? "No open signals in the operations inbox." : "No humanitarian signals received."}</p>}
       {prioritiesTarget && current && !loadError && (
         <div className="mb-4">
           <p className="mb-2 text-xs text-slate-400">Signals on this page</p>
           <div className="flex flex-wrap gap-2" aria-label="Filter signals">
-            {([["all", "All signals"], ["review", "Needs review"], ["incidents", "Converted to incident"], ["resources", "Registered offers"]] as const).map(([value, label]) => (
+            {([["all", "Open signals"], ["review", "Needs review"], ["resources", "Unassigned registered offers"]] as const).map(([value, label]) => (
               <button key={value} type="button" aria-pressed={filter === value}
                 className={`${buttonStyle} aria-pressed:border-teal-300 aria-pressed:text-teal-200`}
                 onClick={() => { setFilter(value); setSubmissionReference(undefined); }}>

@@ -99,6 +99,10 @@ type SignalsDatabase = {
         Args: { p_reference: string };
         Returns: FullSubmission[];
       };
+      humanos_list_operations_inbox: {
+        Args: { p_offset: number; p_limit: number };
+        Returns: Signal[];
+      };
       humanos_list_signals: {
         Args: { p_offset: number; p_limit: number };
         Returns: Signal[];
@@ -171,8 +175,8 @@ export function getSignalsClient() {
   return client;
 }
 
-export async function readSignals(db: SignalsClient, page: number, signal: AbortSignal, resources = false) {
-  const rpc = resources ? "humanos_list_registered_resources" : "humanos_list_signals";
+export async function readSignals(db: SignalsClient, page: number, signal: AbortSignal, resources = false, operationsInbox = false) {
+  const rpc = resources ? "humanos_list_registered_resources" : operationsInbox ? "humanos_list_operations_inbox" : "humanos_list_signals";
   const { data, error } = await db.rpc(rpc, {
     p_offset: page * pageSize,
     p_limit: pageSize + 1,
