@@ -1,5 +1,6 @@
 "use client";
 
+import PrioritySuggestion from "./PrioritySuggestion";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -263,6 +264,9 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
               ))}
               <dt>Review status</dt><dd>{selected.status}</dd>
             </dl>
+            {!resources && selected.kind === "Need" && selected.status !== "Converted to Incident" && (
+              <PrioritySuggestion key={selected.reference} db={db} />
+            )}
             {action && <button type="button" className="rounded-md bg-teal-300 px-3 py-2 text-sm font-semibold text-[#06202b] disabled:opacity-50" disabled={pending} onClick={() => void advance(selected)}>{pending ? "Saving…" : action.label}</button>}
             {selected.resource_reference && !resources && (
               <Link className="text-sm text-teal-300 underline" href="/resources">
