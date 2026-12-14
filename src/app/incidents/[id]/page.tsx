@@ -6,7 +6,7 @@ import IncidentMapLocation from "@/components/map/IncidentMapLocation";
 import IncidentResourceCandidates from "@/components/signals/IncidentResourceCandidates";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { getSignalsClient, readIncidentSignal, signalLocation, signalTitle, type Signal, type IncidentStageCompletion, type IncidentAssignment } from "@/lib/humanitarian-signals";
+import { incidentStageNames, getSignalsClient, readIncidentSignal, signalLocation, signalTitle, type Signal, type IncidentStageCompletion, type IncidentAssignment } from "@/lib/humanitarian-signals";
 
 type StageStatus = "completed" | "current" | "pending";
 
@@ -226,19 +226,10 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
     return new Date(value).toLocaleString();
   };
 
-  const initialWorkflowStages: WorkflowStage[] = [
-    { title: "Signal Received", status: "completed" },
-    { title: "Signal Verified", status: "completed" },
-    { title: "Incident Created", status: "completed" },
-    { title: "Initial Assessment", status: "current" },
-    { title: "Needs Assessment", status: "pending" },
-    { title: "Resource Allocation", status: "pending" },
-    { title: "Organizations Assigned", status: "pending" },
-    { title: "Logistics Activated", status: "pending" },
-    { title: "Field Deployment", status: "pending" },
-    { title: "Monitoring", status: "pending" },
-    { title: "Closure", status: "pending" },
-  ];
+  const initialWorkflowStages: WorkflowStage[] = incidentStageNames.map((title, index) => ({
+    title,
+    status: index < 3 ? "completed" : index === 3 ? "current" : "pending",
+  }));
 
   const [localWorkflowStages, setWorkflowStages] = useState<WorkflowStage[]>(
     initialWorkflowStages,

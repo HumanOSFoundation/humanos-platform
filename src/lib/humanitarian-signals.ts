@@ -78,6 +78,18 @@ export type IncidentDispatchPlan = {
   resource_reference: string; origin: string; destination: string; planned_date: string; planned_at: string;
 };
 
+export const incidentStageNames = [
+  "Signal Received", "Signal Verified", "Incident Created", "Initial Assessment", "Needs Assessment",
+  "Resource Allocation", "Organizations Assigned", "Logistics Activated", "Field Deployment", "Monitoring", "Closure",
+] as const;
+
+export type DispatchStatus = "Planned" | "In Transit" | "Delivered";
+export type IncidentProgress = {
+  incident_id: string; reference: string; title: string | null; location_text: string | null;
+  completed_stages: number; unit: string | null; required_quantity: number | null;
+  assigned_quantity: number; planned_quantity: number; in_transit_quantity: number; delivered_quantity: number;
+};
+
 type SignalsDatabase = {
   public: {
     Tables: Record<never, never>;
@@ -117,6 +129,15 @@ type SignalsDatabase = {
       };
       humanos_list_map_incidents: { Args: Record<never, never>; Returns: MapIncident[] };
       humanos_list_ai_priorities: { Args: Record<never, never>; Returns: AiPriority[] };
+      humanos_list_incident_progress: { Args: Record<never, never>; Returns: IncidentProgress[] };
+      humanos_list_dispatch_statuses: {
+        Args: { p_incident_id: string };
+        Returns: { resource_reference: string; status: DispatchStatus }[];
+      };
+      humanos_advance_dispatch_plan: {
+        Args: { p_incident_id: string; p_resource_reference: string; p_expected_status: DispatchStatus };
+        Returns: DispatchStatus;
+      };
       humanos_incident_dispatch_plans: {
         Args: { p_incident_id: string; p_resource_reference?: string; p_origin?: string; p_destination?: string; p_planned_date?: string };
         Returns: IncidentDispatchPlan[];

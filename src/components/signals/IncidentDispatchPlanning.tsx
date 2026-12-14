@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { getSignalsClient, type IncidentAssignment, type IncidentDispatchPlan } from "@/lib/humanitarian-signals";
+import { getSignalsClient, type DispatchStatus, type IncidentAssignment, type IncidentDispatchPlan } from "@/lib/humanitarian-signals";
 
 export default function IncidentDispatchPlanning({ incidentId, assignments, assignmentLoadError }: {
   incidentId: string;
@@ -9,6 +9,7 @@ export default function IncidentDispatchPlanning({ incidentId, assignments, assi
   assignmentLoadError: boolean;
 }) {
   const [plans, setPlans] = useState<IncidentDispatchPlan[]>();
+  const [statuses, setStatuses] = useState<Record<string, DispatchStatus>>({});
   const [selected, setSelected] = useState<string>();
   const [loadError, setLoadError] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -20,10 +21,15 @@ export default function IncidentDispatchPlanning({ incidentId, assignments, assi
       try {
         const db = getSignalsClient();
         if (!db) throw new Error();
-        const { data, error } = await db.rpc("humanos_incident_dispatch_plans", { p_incident_id: incidentId })
-          .abortSignal(controller.signal);
-        if (error) throw error;
-        if (!controller.signal.aborted) setPlans(data ?? []);
+        const [list, tracking] = await Promise.all([
+          db.rpc("humanos_incident_dispatch_plans", { p_incident_id: incidentId }).abortSignal(controller.signal),
+          db.rpc("humanos_list_dispatch_statuses", { p_incident_id: incidentId }).abortSignal(controller.signal),
+        ]);
+        if (list.error || tracking.error) throw new Error();
+        if (!controller.signal.aborted) {
+          setPlans(list.data ?? []);
+          setStatuses(Object.fromEntries((tracking.data ?? []).map((row) => [row.resource_reference, row.status])));
+        }
       } catch {
         if (!controller.signal.aborted) setLoadError(true);
       }
@@ -58,6 +64,27 @@ export default function IncidentDispatchPlanning({ incidentId, assignments, assi
     }
   }
 
+  async function advance(reference: string, status: DispatchStatus) {
+    const label = status === "Planned" ? "in transit" : "delivered";
+    if (pending || !window.confirm(`Mark this dispatch as ${label}?`)) return;
+    setPending(true);
+    setSaveError("");
+    setSelected(reference);
+    try {
+      const db = getSignalsClient();
+      if (!db) throw new Error();
+      const { data, error } = await db.rpc("humanos_advance_dispatch_plan", {
+        p_incident_id: incidentId, p_resource_reference: reference, p_expected_status: status,
+      });
+      if (error || !data) throw new Error();
+      setStatuses((previous) => ({ ...previous, [reference]: data }));
+    } catch {
+      setSaveError("Could not confirm the dispatch status. Reload to check the recorded status.");
+    } finally {
+      setPending(false);
+    }
+  }
+
   const inputStyle = "rounded border border-[#315469] bg-[#0a2031] p-2";
   return (
     <section className="space-y-3 rounded-xl border border-[#203b50] bg-[#091d2c] p-4">
@@ -69,16 +96,26 @@ export default function IncidentDispatchPlanning({ incidentId, assignments, assi
       {plans && assignments?.map((assignment) => {
         const reference = assignment.resource_reference;
         const plan = plans.find((item) => item.resource_reference === reference);
+        const status = statuses[reference] ?? "Planned";
         return (
           <article key={reference} className="space-y-2 rounded-lg border border-[#315469] p-3">
             <h3 className="font-semibold">{reference} · {assignment.assigned_quantity} {assignment.unit}</h3>
             {plan ? (
+              <>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm text-slate-300">
-                <dt>Status</dt><dd>Planned</dd>
+                <dt>Status</dt><dd>{status}</dd>
                 <dt>Pickup location</dt><dd>{plan.origin}</dd>
                 <dt>Delivery destination</dt><dd>{plan.destination}</dd>
                 <dt>Planned date</dt><dd>{plan.planned_date}</dd>
               </dl>
+              {status !== "Delivered" && (
+                <button type="button" disabled={pending} onClick={() => void advance(reference, status)}
+                  className="rounded border border-teal-600 px-3 py-2 text-sm text-teal-200 disabled:opacity-50">
+                  {status === "Planned" ? "Mark in transit" : "Mark delivered"}
+                </button>
+              )}
+              {selected === reference && saveError && <p role="alert" className="text-rose-300">{saveError}</p>}
+              </>
             ) : (
               <>
                 <button type="button" className="text-sm text-teal-300 underline" disabled={pending}

@@ -10,6 +10,7 @@ import {
   advanceSignal,
   getSignalsClient,
   incidentPath,
+  incidentStageNames,
   readSignals,
   readFullSubmission,
   refreshInterval,
@@ -18,6 +19,7 @@ import {
   signalAction,
   type Signal,
   type MapIncident,
+  type IncidentProgress,
   type AiPriority,
   type FullSubmission,
   type SubmissionValue,
@@ -159,6 +161,8 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
 
   const [mapIncidents, setMapIncidents] = useState<MapIncident[]>();
   const [aiPriorities, setAiPriorities] = useState<AiPriority[]>();
+  const [incidentProgress, setIncidentProgress] = useState<IncidentProgress[]>();
+  const [progressError, setProgressError] = useState(false);
   const [mapError, setMapError] = useState("");
   const [prioritiesError, setPrioritiesError] = useState("");
   const showDashboard = Boolean(prioritiesTarget);
@@ -170,12 +174,20 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
     async function loadDashboard() {
       if (loading) return;
       loading = true;
-      const [map, priorities] = await Promise.allSettled([
+      const [map, priorities, progress] = await Promise.allSettled([
         db.rpc("humanos_list_map_incidents", {}).abortSignal(controller.signal),
         db.rpc("humanos_list_ai_priorities", {}).abortSignal(controller.signal),
+        db.rpc("humanos_list_incident_progress", {}).abortSignal(controller.signal),
       ]);
       loading = false;
       if (controller.signal.aborted) return;
+      if (progress.status === "fulfilled" && !progress.value.error) {
+        setIncidentProgress(progress.value.data ?? []);
+        setProgressError(false);
+      } else {
+        setIncidentProgress(undefined);
+        setProgressError(true);
+      }
       if (map.status === "fulfilled" && !map.value.error) {
         setMapIncidents(map.value.data ?? []);
         setMapError("");
@@ -295,6 +307,44 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
       {showDashboard && (
         mapIncidents ? <HumanitarianMap incidents={mapIncidents} /> :
           <p className="mb-4 text-sm text-slate-300" role="status">{mapError || "Loading verified incidents…"}</p>
+      )}
+      {showDashboard && (
+        <section aria-label="Incident progress" className="mb-5 space-y-3">
+          <h3 className="text-lg font-semibold">Incident progress</h3>
+          {progressError && <p role="alert" className="text-sm text-rose-300">Could not load incident progress.</p>}
+          {!incidentProgress && !progressError && <p role="status" className="text-sm">Loading incident progress…</p>}
+          {incidentProgress?.length === 0 && <p className="text-sm text-slate-300">No verified incidents yet.</p>}
+          <div className="grid gap-3 lg:grid-cols-2">
+            {incidentProgress?.map((incident) => (
+              <article key={incident.incident_id} className="space-y-3 rounded-xl border border-[#315469] bg-[#091d2c] p-4">
+                <p className="text-xs text-teal-200">{incidentStageNames[incident.completed_stages] ?? "Workflow completed"} · {incident.completed_stages}/{incidentStageNames.length} steps</p>
+                <h4 className="font-semibold">
+                  <Link href={incidentPath(incident.incident_id)} className="text-teal-200 underline">{incident.title || incident.reference}</Link>
+                </h4>
+                <p className="text-xs text-slate-400">{[incident.reference, incident.location_text].filter(Boolean).join(" · ")}</p>
+                {incident.required_quantity === null ? (
+                  <p className="text-sm text-slate-300">Required quantity has not been confirmed.</p>
+                ) : (
+                  <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                    {[
+                      ["Required", incident.required_quantity],
+                      ["Assigned", incident.assigned_quantity],
+                      ["Planned", incident.planned_quantity],
+                      ["In transit", incident.in_transit_quantity],
+                      ["Delivered", incident.delivered_quantity],
+                      ["Remaining to assign", Number((incident.required_quantity - incident.assigned_quantity).toFixed(3))],
+                    ].map(([label, value]) => (
+                      <div key={label} className="flex flex-col">
+                        <dt className="text-xs text-slate-400">{label}</dt>
+                        <dd>{value} {incident.unit}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
       )}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <button type="button" className={buttonStyle} onClick={() => setRefresh((value) => value + 1)} disabled={pending}>Refresh</button>
