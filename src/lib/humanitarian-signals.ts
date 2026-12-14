@@ -93,6 +93,10 @@ type SignalsDatabase = {
         Args: { p_incident_id: string };
         Returns: Signal[];
       };
+      humanos_archive_unverified_signal: {
+        Args: { p_reference: string };
+        Returns: undefined;
+      };
       humanos_incident_assignments: {
         Args: { p_incident_id: string; p_resource_reference?: string; p_required?: number; p_offered?: number; p_assigned?: number; p_unit?: string };
         Returns: IncidentAssignment[];

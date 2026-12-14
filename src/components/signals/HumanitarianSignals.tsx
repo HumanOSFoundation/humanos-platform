@@ -43,7 +43,7 @@ export default function HumanitarianSignals({ resources = false, prioritiesTarge
 
   return (
     <section aria-label={resources ? "Resources" : "Humanitarian Signals"} className="mt-[18px] rounded-xl border border-[#203b50] bg-[#0d2639] p-[18px] text-slate-50">
-      <h2 className="mb-4 text-lg font-semibold">{resources ? "Registered Offers" : "Signals Requiring Review"}</h2>
+      <h2 className="mb-4 text-lg font-semibold">{resources ? "Registered Offers" : "Signals and incident follow-up"}</h2>
       {configError && <p role="alert">Supabase is unavailable. Check the app configuration.</p>}
       {!configError && (!db || userId === undefined) && <p role="status">Checking session…</p>}
       {db && userId === null && <OperatorSignIn db={db} />}
@@ -100,6 +100,7 @@ function OperatorSignIn({ db }: { db: SignalsClient }) {
 function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; resources: boolean; prioritiesTarget?: HTMLDivElement | null }) {
   const router = useRouter();
   const detailsRef = useRef<HTMLElement>(null);
+  const [filter, setFilter] = useState<"all" | "review" | "incidents" | "resources">("all");
   const [page, setPage] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState<{ page: number; rows: Signal[]; hasNext: boolean }>();
@@ -152,7 +153,18 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
   }, [db, page, pending, refresh, resources]);
 
   const current = result?.page === page ? result : undefined;
-  const selected = current?.rows.find((row) => row.reference === selectedReference) ?? current?.rows[0];
+  const rows = current?.rows ?? [];
+  const needsReview = (row: Signal) => row.status === "New" || row.status === "Under Review";
+  const groups = {
+    all: rows,
+    review: rows.filter(needsReview),
+    incidents: rows.filter((row) => row.incident_id),
+    resources: rows.filter((row) => row.resource_reference),
+  };
+  const visible = filter === "all" && prioritiesTarget
+    ? [...groups.review, ...rows.filter((row) => !needsReview(row))]
+    : groups[filter];
+  const selected = visible.find((row) => row.reference === selectedReference) ?? visible[0];
   const action = !resources && selected && signalAction(selected);
 
   function selectSignal(reference: string) {
@@ -187,6 +199,24 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
     }
   }
 
+  async function archive(row: Signal) {
+    if (!window.confirm(`Archive ${row.reference}? It will be removed from the active inbox.`)) return;
+    setPending(true);
+    setActionError("");
+    try {
+      const { error } = await db.rpc("humanos_archive_unverified_signal", { p_reference: row.reference });
+      if (error) throw error;
+      setResult((old) => old && { ...old, rows: old.rows.filter((item) => item.reference !== row.reference) });
+      setSubmissionReference(undefined);
+      setSelectedReference(undefined);
+    } catch {
+      setActionError("Could not archive this signal. Check its current review status and try again.");
+    } finally {
+      setPending(false);
+      setRefresh((value) => value + 1);
+    }
+  }
+
   async function signOut() {
     setActionError("");
     try {
@@ -205,6 +235,7 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
           message={loadError || (!current ? "Loading signals…" : undefined)}
           pending={pending}
           onSelect={(reference) => {
+            setFilter("all");
             selectSignal(reference);
             detailsRef.current?.focus();
           }}
@@ -219,9 +250,24 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
       {actionError && <p role="alert" className="mb-3 text-sm text-rose-300">{actionError}</p>}
       {!current && !loadError && <p role="status">{resources ? "Loading resources…" : "Loading signals…"}</p>}
       {current?.rows.length === 0 && <p role="status">{resources ? "No offers registered as resources." : "No humanitarian signals received."}</p>}
+      {prioritiesTarget && current && !loadError && (
+        <div className="mb-4">
+          <p className="mb-2 text-xs text-slate-400">Signals on this page</p>
+          <div className="flex flex-wrap gap-2" aria-label="Filter signals">
+            {([["all", "All signals"], ["review", "Needs review"], ["incidents", "Converted to incident"], ["resources", "Registered offers"]] as const).map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={filter === value}
+                className={`${buttonStyle} aria-pressed:border-teal-300 aria-pressed:text-teal-200`}
+                onClick={() => { setFilter(value); setSubmissionReference(undefined); }}>
+                {label} · {groups[value].length}
+              </button>
+            ))}
+          </div>
+          {filter !== "all" && !visible.length && <p className="mt-3 text-sm text-slate-300">No matching signals on this page.</p>}
+        </div>
+      )}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <ul className="grid gap-2">
-          {current?.rows.map((row) => (
+          {visible.map((row) => (
             <li key={row.reference}>
               <button
                 type="button"
@@ -268,6 +314,12 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
               <PrioritySuggestion key={selected.reference} db={db} />
             )}
             {action && <button type="button" className="rounded-md bg-teal-300 px-3 py-2 text-sm font-semibold text-[#06202b] disabled:opacity-50" disabled={pending} onClick={() => void advance(selected)}>{pending ? "Saving…" : action.label}</button>}
+            {!resources && needsReview(selected) && (
+              <button type="button" className="ml-2 rounded-md border border-rose-300/40 px-3 py-2 text-sm text-rose-200 disabled:opacity-50"
+                disabled={pending} onClick={() => void archive(selected)}>
+                Archive unverified signal
+              </button>
+            )}
             {selected.resource_reference && !resources && (
               <Link className="text-sm text-teal-300 underline" href="/resources">
                 Open Resources · {selected.resource_reference}
