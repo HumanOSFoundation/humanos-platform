@@ -3104,7 +3104,12 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                         ))}
                       </div>
                     </div>
-                    {intake && <IncidentResourceCandidates key={id} incidentId={id} />}
+                    {intake && (
+                      <button type="button" className="w-fit rounded-lg border border-teal-600 px-3 py-2 text-sm text-teal-200"
+                        onClick={() => setActiveTab("Resources")}>
+                        Find resources for {intake.reference}
+                      </button>
+                    )}
                   </div>
                 ) : activeTab === "Resources" && intake ? (
                   <div className="grid gap-4">
