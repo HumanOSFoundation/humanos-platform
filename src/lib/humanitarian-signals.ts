@@ -64,6 +64,16 @@ export type IncidentAssignment = {
   unit: string;
 };
 
+export type MapIncident = {
+  incident_id: string; reference: string; title: string | null; location_text: string | null;
+  latitude: number | null; longitude: number | null;
+};
+
+export type AiPriority = {
+  reference: string; title: string | null; location_text: string | null;
+  priority: string; reason: string; verify: string; incident_id: string | null;
+};
+
 type SignalsDatabase = {
   public: {
     Tables: Record<never, never>;
@@ -97,6 +107,12 @@ type SignalsDatabase = {
         Args: { p_reference: string };
         Returns: undefined;
       };
+      humanos_incident_location: {
+        Args: { p_incident_id: string; p_latitude?: number; p_longitude?: number };
+        Returns: { latitude: number; longitude: number }[];
+      };
+      humanos_list_map_incidents: { Args: Record<never, never>; Returns: MapIncident[] };
+      humanos_list_ai_priorities: { Args: Record<never, never>; Returns: AiPriority[] };
       humanos_incident_assignments: {
         Args: { p_incident_id: string; p_resource_reference?: string; p_required?: number; p_offered?: number; p_assigned?: number; p_unit?: string };
         Returns: IncidentAssignment[];

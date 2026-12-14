@@ -5,7 +5,7 @@ import type { SignalsClient } from "@/lib/humanitarian-signals";
 
 type Suggestion = { priority: string; reason: string; verify: string };
 
-export default function PrioritySuggestion({ db }: { db: SignalsClient }) {
+export default function PrioritySuggestion({ db, reference, onSuggested }: { db: SignalsClient; reference: string; onSuggested?: () => void }) {
   const [summary, setSummary] = useState("");
   const [suggestion, setSuggestion] = useState<Suggestion>();
   const [pending, setPending] = useState(false);
@@ -26,11 +26,12 @@ export default function PrioritySuggestion({ db }: { db: SignalsClient }) {
           Authorization: `Bearer ${data.session.access_token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ summary }),
+        body: JSON.stringify({ summary, reference }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not generate a suggestion.");
       setSuggestion(result);
+      onSuggested?.();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not generate a suggestion.");
     } finally {

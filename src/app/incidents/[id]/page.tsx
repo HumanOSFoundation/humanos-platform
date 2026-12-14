@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import IncidentMapLocation from "@/components/map/IncidentMapLocation";
 import IncidentResourceCandidates from "@/components/signals/IncidentResourceCandidates";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -2740,6 +2741,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
               >
                 {activeTab === "Overview" ? (
                   <>
+                    {intake && <IncidentMapLocation key={id} id={id} />}
                     <div>
                       <div style={headerLabelStyle}>Operational Workflow</div>
                       <div

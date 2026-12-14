@@ -3,6 +3,7 @@
 import PrioritySuggestion from "./PrioritySuggestion";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -16,10 +17,14 @@ import {
   signalTitle,
   signalAction,
   type Signal,
+  type MapIncident,
+  type AiPriority,
   type FullSubmission,
   type SubmissionValue,
   type SignalsClient,
 } from "@/lib/humanitarian-signals";
+
+const HumanitarianMap = dynamic(() => import("@/components/map/HumanitarianMap"), { ssr: false });
 
 const buttonStyle = "rounded-md border border-[#315469] px-3 py-2 text-sm disabled:opacity-40";
 
@@ -152,6 +157,50 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
     };
   }, [db, page, pending, refresh, resources]);
 
+  const [mapIncidents, setMapIncidents] = useState<MapIncident[]>();
+  const [aiPriorities, setAiPriorities] = useState<AiPriority[]>();
+  const [mapError, setMapError] = useState("");
+  const [prioritiesError, setPrioritiesError] = useState("");
+  const showDashboard = Boolean(prioritiesTarget);
+
+  useEffect(() => {
+    if (!showDashboard) return;
+    const controller = new AbortController();
+    let loading = false;
+    async function loadDashboard() {
+      if (loading) return;
+      loading = true;
+      const [map, priorities] = await Promise.allSettled([
+        db.rpc("humanos_list_map_incidents", {}).abortSignal(controller.signal),
+        db.rpc("humanos_list_ai_priorities", {}).abortSignal(controller.signal),
+      ]);
+      loading = false;
+      if (controller.signal.aborted) return;
+      if (map.status === "fulfilled" && !map.value.error) {
+        setMapIncidents(map.value.data ?? []);
+        setMapError("");
+      } else {
+        setMapIncidents(undefined);
+        setMapError("Could not load verified incidents.");
+      }
+      if (priorities.status === "fulfilled" && !priorities.value.error) {
+        setAiPriorities(priorities.value.data ?? []);
+        setPrioritiesError("");
+      } else {
+        setAiPriorities(undefined);
+        setPrioritiesError("Could not load saved AI suggestions.");
+      }
+    }
+    void loadDashboard();
+    const interval = window.setInterval(loadDashboard, refreshInterval);
+    window.addEventListener("focus", loadDashboard);
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+      window.removeEventListener("focus", loadDashboard);
+    };
+  }, [db, refresh, showDashboard]);
+
   const current = result?.page === page ? result : undefined;
   const rows = current?.rows ?? [];
   const needsReview = (row: Signal) => row.status === "New" || row.status === "Under Review";
@@ -231,8 +280,9 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
     <>
       {prioritiesTarget && createPortal(
         <OperationalPriorities
-          rows={current?.rows}
-          message={loadError || (!current ? "Loading signals…" : undefined)}
+          suggestions={aiPriorities}
+          visibleReferences={rows.map((row) => row.reference)}
+          message={prioritiesError || (!aiPriorities ? "Loading AI suggestions…" : undefined)}
           pending={pending}
           onSelect={(reference) => {
             setFilter("all");
@@ -241,6 +291,10 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
           }}
         />,
         prioritiesTarget,
+      )}
+      {showDashboard && (
+        mapIncidents ? <HumanitarianMap incidents={mapIncidents} /> :
+          <p className="mb-4 text-sm text-slate-300" role="status">{mapError || "Loading verified incidents…"}</p>
       )}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <button type="button" className={buttonStyle} onClick={() => setRefresh((value) => value + 1)} disabled={pending}>Refresh</button>
@@ -311,7 +365,7 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
               <dt>Review status</dt><dd>{selected.status}</dd>
             </dl>
             {!resources && selected.kind === "Need" && selected.status !== "Converted to Incident" && (
-              <PrioritySuggestion key={selected.reference} db={db} />
+              <PrioritySuggestion key={selected.reference} db={db} reference={selected.reference} onSuggested={() => setRefresh((value) => value + 1)} />
             )}
             {action && <button type="button" className="rounded-md bg-teal-300 px-3 py-2 text-sm font-semibold text-[#06202b] disabled:opacity-50" disabled={pending} onClick={() => void advance(selected)}>{pending ? "Saving…" : action.label}</button>}
             {!resources && needsReview(selected) && (
@@ -404,61 +458,33 @@ function SubmissionDetails({ db, reference }: { db: SignalsClient; reference: st
   );
 }
 
-const urgencyOrder = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
-
-function reportedUrgency(row: Signal) {
-  return row.priority?.trim().toUpperCase() ?? "";
-}
-
-function urgencyRank(row: Signal) {
-  const index = urgencyOrder.indexOf(reportedUrgency(row));
-  return index < 0 ? urgencyOrder.length : index;
-}
-
-function OperationalPriorities({ rows = [], message, pending, onSelect }: {
-  rows?: Signal[];
+function OperationalPriorities({ suggestions = [], visibleReferences = [], message, pending, onSelect }: {
+  suggestions?: AiPriority[];
+  visibleReferences?: string[];
   message?: string;
   pending?: boolean;
   onSelect?: (reference: string) => void;
 }) {
-  const needs = rows.filter((row) => row.kind === "Need" && row.status !== "Converted to Incident");
-  needs.sort((left, right) => urgencyRank(left) - urgencyRank(right));
-
   return (
     <section aria-label="Operational priorities" className="break-words text-slate-100">
       <h2 className="text-xs tracking-widest text-slate-400">OPERATIONAL PRIORITIES</h2>
-      {message ? <p className="mt-3 text-sm text-slate-300" role="status">{message}</p> : (
-        <>
-          <p className="my-3 text-xs text-slate-400">Requests on this inbox page, ordered by reported urgency.</p>
-          {!needs.length && <p className="text-sm text-slate-300">No open requests on this page.</p>}
-          {needs.slice(0, 3).map((need) => {
-            const urgency = urgencyOrder.includes(reportedUrgency(need)) ? reportedUrgency(need) : "";
-            const location = signalLocation(need);
-            const offer = rows.find((row) =>
-              row.kind === "Offer" && need.help_type && row.help_type === need.help_type &&
-              location && signalLocation(row).toLowerCase() === location.toLowerCase()
-            );
-            return (
-              <article key={need.reference} className="mb-3 space-y-2 rounded-xl border border-[#203b50] bg-[#0d2639] p-4">
-                <p className="text-xs font-bold text-amber-300">{urgency ? `REPORTED ${urgency}` : "URGENCY NOT REPORTED"}</p>
-                <h3 className="font-semibold">{signalTitle(need)}</h3>
-                <p className="text-sm text-slate-300">{location || "Location not reported"} · {need.status}</p>
-                {offer && (
-                  <p className="text-xs text-slate-300">
-                    Potential match by category and location.{" "}
-                    <button type="button" disabled={pending} className="text-teal-300 underline" onClick={() => onSelect?.(offer.reference)}>
-                      Open offer {offer.reference}
-                    </button>
-                  </p>
-                )}
-                <button type="button" disabled={pending} className="text-sm text-teal-300 underline" onClick={() => onSelect?.(need.reference)}>
-                  Open request {need.reference}
-                </button>
-              </article>
-            );
-          })}
-        </>
-      )}
+      {message && <p className="mt-3 text-sm text-slate-300" role="status">{message}</p>}
+      {!message && !suggestions.length && <p className="mt-3 text-sm text-slate-300">No saved AI suggestions. Open a request and select AI priority suggestion.</p>}
+      {suggestions.map((item) => (
+        <article key={item.reference} className="mt-3 space-y-2 rounded-xl border border-[#203b50] bg-[#0d2639] p-4">
+          <p className="text-xs font-bold text-amber-300">{item.priority.replaceAll("_", " ")} · AI SUGGESTION</p>
+          <h3 className="font-semibold">{item.title || item.reference}</h3>
+          <p className="text-xs text-slate-400">{[item.reference, item.location_text].filter(Boolean).join(" · ")}</p>
+          <p className="text-sm text-slate-300">{item.reason}</p>
+          <p className="text-sm text-slate-300"><strong>To verify</strong> {item.verify}</p>
+          {item.incident_id ? <Link href={incidentPath(item.incident_id)} className="text-sm text-teal-300 underline">Open incident</Link> :
+            visibleReferences.includes(item.reference) && (
+              <button type="button" disabled={pending} className="text-sm text-teal-300 underline" onClick={() => onSelect?.(item.reference)}>
+                Open request
+              </button>
+            )}
+        </article>
+      ))}
     </section>
   );
 }

@@ -27,6 +27,8 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json().catch(() => null);
+    const reference = typeof body?.reference === "string" ? body.reference.trim() : "";
+    if (!reference || reference.length > 200) return Response.json({ error: "A request reference is required." }, { status: 400 });
     const summary = typeof body?.summary === "string" ? body.summary.trim() : "";
     if (summary.length < 10 || summary.length > 1200) {
       return Response.json({ error: "Enter a summary of 10–1200 characters." }, { status: 400 });
@@ -78,6 +80,13 @@ export async function POST(request: Request) {
         !suggestion.reason.trim() || !suggestion.verify.trim()) {
       throw new Error("Model returned no valid suggestion");
     }
+    const { error: saveError } = await supabase.rpc("humanos_save_priority_suggestion", {
+      p_reference: reference,
+      p_priority: suggestion.priority,
+      p_reason: suggestion.reason,
+      p_verify: suggestion.verify,
+    }).abortSignal(AbortSignal.timeout(5000));
+    if (saveError) throw new Error("Could not save suggestion");
     return Response.json(suggestion, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return Response.json({ error: "Could not generate a suggestion. Try again." }, { status: 502 });
