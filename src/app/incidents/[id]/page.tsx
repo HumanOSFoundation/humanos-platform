@@ -162,7 +162,7 @@ function IncidentRoute() {
   const searchParams = useSearchParams();
   const rawId = params?.id;
   const id = Array.isArray(rawId) ? rawId[0] : rawId ?? "INC-UNKNOWN";
-  if (searchParams.get("source") === "signals") {
+  if (searchParams.get("source") === "signals" || /^INC-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) {
     return <SignalIncident key={id} id={id} />;
   }
 
@@ -245,17 +245,17 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
     {
       title: "Signal received",
       detail: `Origin signal ${signal} was received and ingested into the workspace.`,
-      time: "Just now",
+      time: intake ? formatDateTime(intake.submitted_at ?? undefined) : "Just now",
     },
     {
       title: "Signal verified",
       detail: "Verification completed and the signal was approved for incident creation.",
-      time: "Just now",
+      time: intake ? "—" : "Just now",
     },
     {
       title: "Incident created",
-      detail: `Incident ${id} was created and assigned to the HumanOS operations team.`,
-      time: "Just now",
+      detail: intake ? `Incident ${id} was created from ${signal}.` : `Incident ${id} was created and assigned to the HumanOS operations team.`,
+      time: intake ? "—" : "Just now",
     },
   ]);
 
@@ -544,7 +544,16 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
 
   const [activeTab, setActiveTab] = useState<(typeof tabItems)[number]>("Overview");
 
-  const initialNeeds = [
+  const initialNeeds = intake ? [{
+    id: intake.reference,
+    category: intake.help_type || "Other",
+    description: intake.description || signalTitle(intake),
+    quantity: "",
+    unit: "",
+    priority: severity,
+    status: "Pending",
+    assigned: "Unassigned",
+  }] : [
     {
       id: "NEED-001",
       category: "Water",
@@ -590,7 +599,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
   const [needs, setNeeds] = useState(initialNeeds);
 
   // Mock resource intelligence data
-  const initialResources = [
+  const initialResources = intake ? [] : [
     {
       id: "RES-001",
       name: "Water Containers",
@@ -1284,7 +1293,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
   const assignedCount = needs.filter((n) => n.status === "Assigned").length;
   const fulfilledCount = needs.filter((n) => n.status === "Fulfilled").length;
 
-  const initialOrganizations: IncidentOrganization[] = [
+  const initialOrganizations: IncidentOrganization[] = intake ? [] : [
     {
       id: "ORG-001",
       name: "Regional Relief Network",
@@ -2808,7 +2817,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                       </div>
                     </div>
 
-                    <div>
+                    {!intake && <div>
                       <div style={headerLabelStyle}>Next Recommended Actions</div>
                       <div
                         style={{
@@ -2872,7 +2881,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                           </div>
                         ))}
                       </div>
-                    </div>
+                    </div>}
                   </>
                 ) : activeTab === "Needs" ? (
                   <div
