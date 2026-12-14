@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import IncidentDispatchPlanning from "@/components/signals/IncidentDispatchPlanning";
+import IncidentMapLocation from "@/components/map/IncidentMapLocation";
+import IncidentResourceCandidates from "@/components/signals/IncidentResourceCandidates";
 import { useParams, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { incidentStageNames, getSignalsClient, readIncidentSignal, signalLocation, signalTitle, type Signal, type IncidentStageCompletion, type IncidentAssignment } from "@/lib/humanitarian-signals";
 
 type StageStatus = "completed" | "current" | "pending";
 
@@ -149,17 +153,67 @@ type LogisticsOperation = {
 };
 
 export default function IncidentPage() {
+  return (
+    <Suspense fallback={<p role="status">Loading incident…</p>}>
+      <IncidentRoute />
+    </Suspense>
+  );
+}
+
+function IncidentRoute() {
   const params = useParams();
   const searchParams = useSearchParams();
   const rawId = params?.id;
   const id = Array.isArray(rawId) ? rawId[0] : rawId ?? "INC-UNKNOWN";
+  if (searchParams.get("source") === "signals" || /^INC-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) {
+    return <SignalIncident key={id} id={id} />;
+  }
+
+  return <IncidentWorkspace key={id} id={id} />;
+}
+
+function SignalIncident({ id }: { id: string }) {
+  const [state, setState] = useState<{ signal: Signal } | { error: string }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      const db = getSignalsClient();
+      try {
+        if (!db) throw new Error("Supabase is unavailable.");
+        const { data } = await db.auth.getSession();
+        if (!data.session) {
+          if (!controller.signal.aborted) setState({ error: "Sign in to view this incident." });
+          return;
+        }
+        const signal = await readIncidentSignal(db, id, controller.signal);
+        if (!controller.signal.aborted) setState({ signal });
+      } catch {
+        if (!controller.signal.aborted) setState({ error: "Could not load this incident." });
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [id]);
+
+  if (!state) return <p role="status">Loading incident…</p>;
+  if ("error" in state) return (
+    <main className="space-y-3 p-8">
+      <p role="alert">{state.error}</p>
+      <Link className="underline" href="/signals">Back to Humanitarian Signals</Link>
+    </main>
+  );
+  return <IncidentWorkspace id={id} intake={state.signal} />;
+}
+
+function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
+  const searchParams = useSearchParams();
   const operatorName = "Ricardo Lara";
-  const signal = searchParams.get("signal") ?? `SIG-${id.replace(/^INC-/, "")}`;
-  const title = searchParams.get("title") ?? "HumanOS Incident Workspace";
-  const severity = searchParams.get("severity") ?? "High";
-  const location = searchParams.get("location") ?? "Unknown Location";
+  const signal = intake?.reference ?? searchParams.get("signal") ?? `SIG-${id.replace(/^INC-/, "")}`;
+  const title = intake ? signalTitle(intake) : searchParams.get("title") ?? "HumanOS Incident Workspace";
+  const severity = intake ? intake.priority || "Unspecified" : searchParams.get("severity") ?? "High";
+  const location = (intake ? signalLocation(intake) : searchParams.get("location")) || "Unknown Location";
   const description =
-    searchParams.get("description") ?? "No description available for this incident.";
+    (intake ? intake.description : searchParams.get("description")) ?? "No description available for this incident.";
   const status = "OPEN";
   const assignedTo = "Unassigned";
   const createdBy = "HumanOS";
@@ -172,50 +226,118 @@ export default function IncidentPage() {
     return new Date(value).toLocaleString();
   };
 
-  const initialWorkflowStages: WorkflowStage[] = [
-    { title: "Signal Received", status: "completed" },
-    { title: "Signal Verified", status: "completed" },
-    { title: "Incident Created", status: "completed" },
-    { title: "Initial Assessment", status: "current" },
-    { title: "Needs Assessment", status: "pending" },
-    { title: "Resource Allocation", status: "pending" },
-    { title: "Organizations Assigned", status: "pending" },
-    { title: "Logistics Activated", status: "pending" },
-    { title: "Field Deployment", status: "pending" },
-    { title: "Monitoring", status: "pending" },
-    { title: "Closure", status: "pending" },
-  ];
+  const initialWorkflowStages: WorkflowStage[] = incidentStageNames.map((title, index) => ({
+    title,
+    status: index < 3 ? "completed" : index === 3 ? "current" : "pending",
+  }));
 
-  const [workflowStages, setWorkflowStages] = useState<WorkflowStage[]>(
+  const [localWorkflowStages, setWorkflowStages] = useState<WorkflowStage[]>(
     initialWorkflowStages,
   );
 
-  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([
+  const [localTimelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([
     {
       title: "Signal received",
       detail: `Origin signal ${signal} was received and ingested into the workspace.`,
-      time: "Just now",
+      time: intake ? formatDateTime(intake.submitted_at ?? undefined) : "Just now",
     },
     {
       title: "Signal verified",
       detail: "Verification completed and the signal was approved for incident creation.",
-      time: "Just now",
+      time: intake ? "—" : "Just now",
     },
     {
       title: "Incident created",
-      detail: `Incident ${id} was created and assigned to the HumanOS operations team.`,
-      time: "Just now",
+      detail: intake ? `Incident ${id} was created from ${signal}.` : `Incident ${id} was created and assigned to the HumanOS operations team.`,
+      time: intake ? "—" : "Just now",
     },
   ]);
+
+  const [assignments, setAssignments] = useState<IncidentAssignment[]>();
+  const [assignmentLoadError, setAssignmentLoadError] = useState(false);
+
+  useEffect(() => {
+    if (!intake) return;
+    const db = getSignalsClient();
+    if (!db) return;
+    const controller = new AbortController();
+    void db.rpc("humanos_incident_assignments", { p_incident_id: id })
+      .abortSignal(controller.signal).then(({ data, error }) => {
+        if (controller.signal.aborted) return;
+        if (error) setAssignmentLoadError(true);
+        else setAssignments(data ?? []);
+      });
+    return () => controller.abort();
+  }, [id, intake]);
+
+  const [savedStages, setSavedStages] = useState<IncidentStageCompletion[]>();
+  const [workflowError, setWorkflowError] = useState("");
+  const [savingWorkflow, setSavingWorkflow] = useState(false);
+
+  useEffect(() => {
+    if (!intake) return;
+    const controller = new AbortController();
+    async function loadWorkflow() {
+      try {
+        const db = getSignalsClient();
+        if (!db) throw new Error();
+        const { data, error } = await db.rpc("humanos_incident_workflow", {
+          p_incident_id: id,
+          p_complete_stage: null,
+        }).abortSignal(controller.signal);
+        if (error) throw error;
+        if (!controller.signal.aborted) setSavedStages(data ?? []);
+      } catch {
+        if (!controller.signal.aborted) setWorkflowError("Could not load saved workflow. Reload to try again.");
+      }
+    }
+    void loadWorkflow();
+    return () => controller.abort();
+  }, [id, intake]);
+
+  const nextStageIndex = (savedStages?.at(-1)?.stage_index ?? 2) + 1;
+  const workflowStages = intake ? initialWorkflowStages.map((stage, index): WorkflowStage => ({
+    ...stage,
+    status: index < nextStageIndex ? "completed" : index === nextStageIndex ? "current" : "pending",
+  })) : localWorkflowStages;
+  const timelineEvents = [
+    ...(savedStages ?? []).slice().reverse().map(({ stage_index, completed_at }) => ({
+      title: `${initialWorkflowStages[stage_index].title} completed`,
+      detail: "Stage completed in the operational workflow.",
+      time: formatDateTime(completed_at),
+    })),
+    ...localTimelineEvents,
+  ];
 
   const completedCount = workflowStages.filter((stage) => stage.status === "completed").length;
   const totalStages = workflowStages.length;
   const progressPercentage = Math.round((completedCount / totalStages) * 100);
   const workflowCompleted = completedCount === totalStages;
 
-  const completeCurrentStage = () => {
+  const completeCurrentStage = async () => {
     const currentIndex = workflowStages.findIndex((stage) => stage.status === "current");
     if (currentIndex === -1) {
+      return;
+    }
+
+    if (intake) {
+      if (!savedStages || savingWorkflow) return;
+      setSavingWorkflow(true);
+      setWorkflowError("");
+      try {
+        const db = getSignalsClient();
+        if (!db) throw new Error();
+        const { data, error } = await db.rpc("humanos_incident_workflow", {
+          p_incident_id: id,
+          p_complete_stage: currentIndex,
+        });
+        if (error) throw error;
+        setSavedStages(data ?? []);
+      } catch {
+        setWorkflowError("Could not confirm the update. Try again or reload to check the saved stage.");
+      } finally {
+        setSavingWorkflow(false);
+      }
       return;
     }
 
@@ -491,9 +613,22 @@ export default function IncidentPage() {
     "Timeline",
   ] as const;
 
+  const visibleTabs = intake ? tabItems.filter((tab) =>
+    tab !== "Organizations" && tab !== "Tasks" && tab !== "Documents"
+  ) : tabItems;
+
   const [activeTab, setActiveTab] = useState<(typeof tabItems)[number]>("Overview");
 
-  const initialNeeds = [
+  const initialNeeds = intake ? [{
+    id: intake.reference,
+    category: intake.help_type || "Other",
+    description: intake.description || signalTitle(intake),
+    quantity: "",
+    unit: "",
+    priority: severity,
+    status: "Pending",
+    assigned: "Unassigned",
+  }] : [
     {
       id: "NEED-001",
       category: "Water",
@@ -539,7 +674,7 @@ export default function IncidentPage() {
   const [needs, setNeeds] = useState(initialNeeds);
 
   // Mock resource intelligence data
-  const initialResources = [
+  const initialResources = intake ? [] : [
     {
       id: "RES-001",
       name: "Water Containers",
@@ -1053,7 +1188,7 @@ export default function IncidentPage() {
   const totalInTransitQty = resources.reduce((sum, r) => sum + getResourceInTransitQty(r), 0);
   const totalDeliveredQty = resources.reduce((sum, r) => sum + getResourceDeliveredQty(r), 0);
   const unavailableCount = resources.filter((r) => r.availability === "Unavailable").length;
-  const resourcesAssignedCount = resources.filter((r) => r.availability === "Reserved" || r.availability === "Dispatch Ordered").length;
+  const resourcesAssignedCount = intake ? assignments?.length ?? "—" : resources.filter((r) => r.availability === "Reserved" || r.availability === "Dispatch Ordered").length;
 
   const approvedCount = resources.filter((r) => r.availability === "Reserved" || String(((r as any).operatorDecision || "")).toLowerCase().includes("approved")).length;
 
@@ -1233,7 +1368,7 @@ export default function IncidentPage() {
   const assignedCount = needs.filter((n) => n.status === "Assigned").length;
   const fulfilledCount = needs.filter((n) => n.status === "Fulfilled").length;
 
-  const initialOrganizations: IncidentOrganization[] = [
+  const initialOrganizations: IncidentOrganization[] = intake ? [] : [
     {
       id: "ORG-001",
       name: "Regional Relief Network",
@@ -2569,7 +2704,7 @@ export default function IncidentPage() {
                   background: "#091d2c",
                 }}
               >
-                {tabItems.map((tab) => (
+                {visibleTabs.map((tab) => (
                   <button
                     key={tab}
                     type="button"
@@ -2602,6 +2737,7 @@ export default function IncidentPage() {
               >
                 {activeTab === "Overview" ? (
                   <>
+                    {intake && <IncidentMapLocation key={id} id={id} />}
                     <div>
                       <div style={headerLabelStyle}>Operational Workflow</div>
                       <div
@@ -2707,7 +2843,9 @@ export default function IncidentPage() {
                                   }}
                                 >
                                   <div style={{ fontWeight: 700, color: "#f8fafc" }}>{stage.title}</div>
-                                  {isCurrent ? (
+                                  {isCurrent && workflowError && <p role="alert">{workflowError}</p>}
+                                {isCurrent && intake && !savedStages && !workflowError && <p role="status">Loading saved workflow…</p>}
+                                {isCurrent ? (
                                     <span
                                       style={{
                                         padding: "4px 10px",
@@ -2735,6 +2873,7 @@ export default function IncidentPage() {
                                   <button
                                     type="button"
                                     onClick={completeCurrentStage}
+                                    disabled={Boolean(intake && (!savedStages || savingWorkflow))}
                                     style={{
                                       marginTop: "14px",
                                       padding: "10px 14px",
@@ -2747,7 +2886,7 @@ export default function IncidentPage() {
                                       cursor: "pointer",
                                     }}
                                   >
-                                    Complete Current Step
+                                    {savingWorkflow ? "Saving…" : "Complete Current Step"}
                                   </button>
                                 ) : null}
                               </div>
@@ -2757,7 +2896,7 @@ export default function IncidentPage() {
                       </div>
                     </div>
 
-                    <div>
+                    {!intake && <div>
                       <div style={headerLabelStyle}>Next Recommended Actions</div>
                       <div
                         style={{
@@ -2821,7 +2960,7 @@ export default function IncidentPage() {
                           </div>
                         ))}
                       </div>
-                    </div>
+                    </div>}
                   </>
                 ) : activeTab === "Needs" ? (
                   <div
@@ -2851,10 +2990,10 @@ export default function IncidentPage() {
                           Incident Needs
                         </h2>
                         <p style={{ color: "#cbd5e1", marginTop: "10px", maxWidth: "680px" }}>
-                          Register and manage operational needs linked to this incident.
+                          {intake ? "Review the originating request and its assigned resources." : "Register and manage operational needs linked to this incident."}
                         </p>
                       </div>
-                      <button
+                      {!intake && <button
                         type="button"
                         onClick={openAddNeed}
                         style={{
@@ -2869,7 +3008,7 @@ export default function IncidentPage() {
                         }}
                       >
                         + Add Need
-                      </button>
+                      </button>}
                     </div>
 
                     <div
@@ -2941,7 +3080,7 @@ export default function IncidentPage() {
                             <div>{row.category}</div>
                             <div>{row.description}</div>
                             <div>
-                              {row.quantity} {row.unit}
+                              {intake && row.id === intake.reference && assignments?.length ? `${assignments[0].required_quantity} ${assignments[0].unit}` : [row.quantity, row.unit].filter(Boolean).join(" ") || "—"}
                             </div>
                             <div>
                               <span
@@ -2980,9 +3119,39 @@ export default function IncidentPage() {
                         ))}
                       </div>
                     </div>
+                    {intake && (
+                      <button type="button" className="w-fit rounded-lg border border-teal-600 px-3 py-2 text-sm text-teal-200"
+                        onClick={() => setActiveTab("Resources")}>
+                        Find resources for {intake.reference}
+                      </button>
+                    )}
+                  </div>
+                ) : activeTab === "Resources" && intake ? (
+                  <div className="grid gap-4">
+                    <IncidentResourceCandidates key={id} incidentId={id} searchOnOpen assignments={assignments} onAssigned={setAssignments} />
+                    <section className="space-y-2 rounded-xl border border-[#203b50] bg-[#091d2c] p-4">
+                      <h3 className="font-semibold text-slate-50">Assigned resources</h3>
+                      {assignmentLoadError && <p role="alert">Could not load assignments. Reload to try again.</p>}
+                      {!assignments && !assignmentLoadError && <p role="status">Loading assignments…</p>}
+                      {assignments?.length === 0 && <p className="text-sm text-slate-300">No resources have been assigned to this incident.</p>}
+                      {!!assignments?.length && (
+                        <>
+                          <ul className="text-sm text-slate-300">
+                            {assignments.map((item) => (
+                              <li key={item.resource_reference}>{item.resource_reference} · {item.assigned_quantity} {item.unit}</li>
+                            ))}
+                          </ul>
+                          <p className="text-sm text-slate-300">
+                            Remaining to assign: {Number((assignments[0].required_quantity - assignments.reduce((sum, item) => sum + item.assigned_quantity, 0)).toFixed(3))} {assignments[0].unit}
+                          </p>
+                        </>
+                      )}
+                    </section>
+                    <Link className="text-sm text-teal-300 underline" href="/resources">Browse all registered offers</Link>
                   </div>
                 ) : activeTab === "Resources" ? (
                   <div style={{ display: "grid", gap: "16px" }}>
+                    <Link className="text-sm text-teal-300 underline" href="/resources">Browse registered offers in Resources</Link>
                     <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "12px" }}>
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "12px" }}>
                         {[
@@ -3938,6 +4107,8 @@ export default function IncidentPage() {
                       ))}
                     </div>
                   </div>
+                ) : activeTab === "Logistics" && intake ? (
+                  <IncidentDispatchPlanning key={id} incidentId={id} assignments={assignments} assignmentLoadError={assignmentLoadError} />
                 ) : activeTab === "Logistics" ? (
                   <div style={{ display: "grid", gap: "18px" }}>
                     <div style={{ padding: "20px", borderRadius: "16px", border: "1px solid #203b50", background: "#0d2639", display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "18px", alignItems: "start" }}>

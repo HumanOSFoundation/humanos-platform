@@ -17,6 +17,12 @@ Su propósito es identificar toda la documentación, módulos, workflows, pantal
 - Landing Page versión 1 desarrollada.
 - Infraestructura de desarrollo activa.
 
+## Módulos
+
+- [Humanitarian Signals y Resources](humanitarian-signals.md)
+- [Validación de Humanitarian Signals en staging](humanitarian-signals-staging.md)
+- [View Full Submission y trazabilidad de los formularios](full-submission.md)
+
 ## Documentación
 
 Actualmente HumanOS cuenta con documentación funcional desarrollada para:
