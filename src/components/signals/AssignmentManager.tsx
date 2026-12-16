@@ -1,0 +1,104 @@
+"use client";
+import {useEffect,useState,type FormEvent} from "react";
+import {getSignalsClient, type IncidentAssignment, type ChangeEventRow} from "@/lib/humanitarian-signals";
+
+const control="rounded border border-[#407081] bg-[#071926] p-2 text-sm text-teal-100 disabled:opacity-50";
+function History({rows}:{rows:ChangeEventRow[]}){
+ return <details className="mt-2 text-sm">
+   <summary className="cursor-pointer text-teal-200">View history ({rows.length})</summary>
+   {rows.map(r=><article key={r.id} className="mt-2 space-y-1 border-t border-slate-600 py-2 break-words">
+    <strong>{r.action} · {r.before} → {r.after} {r.unit}</strong>
+    <p>{new Date(r.at).toLocaleString()} · {r.incident}</p>
+    <p>{r.reason}</p>
+    {r.reported!=null&&<p>Reported: {r.reported} {r.unit} · Original stock record preserved</p>}
+    {r.proof&&<p>Document: {r.proof}</p>}
+    <p className="break-all text-xs text-slate-400">Operator ID: {r.actor}</p>
+   </article>)}
+ </details>;
+}
+export function ResourceAudit({reference}:{reference:string}){
+ const [rows,setRows]=useState<ChangeEventRow[]|null>();
+ useEffect(()=>{
+  const c=new AbortController();
+  const db=getSignalsClient();
+  if(db)void db.rpc("humanos_assignment_changes",{p_ref:reference}).abortSignal(c.signal)
+    .then(({data,error})=>{if(!c.signal.aborted)setRows(error?null:data??[])});
+  return ()=>c.abort();
+ },[reference]);
+ if(rows===null)return <p>Unable to load allocation history.</p>;
+ return rows?.length?<History rows={rows}/>:null;
+}
+
+export default function AssignmentManager({incident,assignments,closed,changed}:{incident:string;assignments:IncidentAssignment[];closed:boolean;changed:()=>void}){
+ const [rows,setRows]=useState<ChangeEventRow[]>([]);
+ const [choice,choose]=useState<{ref:string;action:string;version:number;status:string}>();
+ const [error,setError]=useState("");
+ const [notice,setNotice]=useState("");
+ const [busy,setBusy]=useState(false);
+ const [reload,refresh]=useState(0);
+ useEffect(()=>{
+  const c=new AbortController();
+  const db=getSignalsClient();
+  if(db)void db.rpc("humanos_assignment_changes",{p_id:incident}).abortSignal(c.signal).then(({data,error})=>{
+   if(c.signal.aborted)return;
+   if(error)setError("Could not load corrections. Refresh before continuing.");
+   else setRows(data??[]);
+  });
+  return ()=>c.abort();
+ },[incident,assignments,reload]);
+ async function save(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();
+  if(!choice||busy)return;
+  const form=new FormData(e.currentTarget);
+  const {ref,action,version,status}=choice;
+  const qty=form.has("quantity")?Number(form.get("quantity")):undefined;
+  if(!window.confirm(action==="Cancel"?"Cancel "+ref+" and its unshipped plan? Stock will be released and history retained.":
+    action==="Edit"?"Change "+ref+" to "+qty+"? This updates the reservation and any planned shipment.":"Record "+action.toLowerCase()+" for "+ref+" without changing stock or the original receipt?"))return;
+  setError("");setNotice("");setBusy(true);
+  try{
+   const db=getSignalsClient();if(!db)throw Error();
+   const {data,error}=await db.rpc("humanos_assignment_changes",{p_id:incident,p_ref:ref,p_action:action,p_qty:qty,p_version:version,p_status:status,
+    p_reason:String(form.get("reason")??"").trim(),p_proof:String(form.get("proof")??"").trim()});
+   if(error){setError(error.code==="P0001"?error.message:"Could not confirm. Refresh before retrying.");return;}
+   setRows(data??[]);choose(undefined);setNotice(ref+" · "+action+" recorded.");changed();
+  }catch{setError("Save not confirmed. Refresh before retrying.");}finally{setBusy(false)}
+ }
+ const refs=Array.from(new Set([...assignments.map(a=>a.resource_reference),...rows.map(r=>r.ref)]));
+ return <div className="space-y-3 text-sm">
+  {notice&&<p role="status" className="text-teal-200">{notice}</p>}
+  {error&&<p role="alert" className="text-rose-300">{error}</p>}
+  <button type="button" className="underline" disabled={busy} onClick={()=>{choose(undefined);setError("");refresh(x=>x+1);changed()}}>Refresh assignments</button>
+  {refs.map(ref=>{
+   const events=rows.filter(r=>r.ref===ref), last=events[0];
+   const row=assignments.find(a=>a.resource_reference===ref);
+   const editable=!closed&&["Planned","Reserved"].includes(last?.status);
+   const actions=editable?["Edit","Cancel"]:last?.status==="Confirmed"?["Correction"]:last?.status==="Delivered"?["Incident","Return","Correction"]:last?.status==="In Transit"?["Incident","Return"]:[];
+   const action=choice?.ref===ref?choice.action:"";
+   return <section key={ref} className="rounded-lg border border-[#315469] p-3 space-y-2">
+    <h4 className="font-semibold">{last?.title||ref} · {row?row.assigned_quantity+" "+row.unit:"Cancelled"}</h4>
+    <p className="text-slate-300">{ref} · {row?last?.status:"Reservation released"}</p>
+    {row&&last&&last.after===Number(row.assigned_quantity)&&<div className="flex flex-wrap gap-2">
+      {actions.map(a=><button type="button" key={a} disabled={busy} className={control} onClick={()=>{setError("");setNotice("");choose({ref,action:a,version:last.id,status:last.status})}}>
+       {a==="Edit"?"Edit assignment":a==="Cancel"?"Cancel assignment":"Record "+a.toLowerCase()}</button>)}
+    </div>}
+    {row&&action&&<form key={action} onSubmit={save}>
+     <fieldset disabled={busy} className="grid gap-3 rounded-lg bg-[#081c29] p-3">
+      <legend>{action} · {ref}</legend>
+      {editable?<p>Stock and shipment quantities update together. Allocation and later reviews require revalidation.</p>:
+       <p>Document only. The original receipt and stock balance are preserved. Returned goods need separate stock verification.</p>}
+      {["Edit","Return","Correction"].includes(action)&&<label className="grid gap-1">
+       {action==="Edit"?"New assigned quantity":action==="Return"?"Returned quantity":"Corrected receipt quantity"} ({row.unit})
+       <input name="quantity" type="number" min={action==="Correction"?0:0.001} max={action==="Edit"?Math.min(row.offered_quantity,row.required_quantity):row.assigned_quantity}
+        step="0.001" className={control} required defaultValue={action==="Edit"?row.assigned_quantity:undefined}/></label>}
+      <label className="grid gap-1">Reason<textarea required minLength={5} maxLength={800} className={control} name="reason"/></label>
+      {!editable&&<label className="grid gap-1">Supporting document or evidence reference
+       <input name="proof" required={action!=="Incident"||last.status==="Delivered"} minLength={3} maxLength={200} className={control}/></label>}
+      <div className="flex gap-3"><button className={control} type="submit">{busy?"Saving…":"Confirm "+action.toLowerCase()}</button>
+      <button type="button" onClick={()=>choose(undefined)}>Discard changes</button></div>
+     </fieldset>
+    </form>}
+    {last&&<History rows={events}/>}
+   </section>
+  })}
+ </div>
+}
