@@ -1,4 +1,5 @@
 "use client";
+import { OperationsBoard, Inventory, Balance, useOperations } from "./OperationsBoard";
 
 import SignalMedia from "./SignalMedia";
 import PrioritySuggestion from "./PrioritySuggestion";
@@ -114,6 +115,7 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
   const [filter, setFilter] = useState<"all" | "review" | "resources">("all");
   const [page, setPage] = useState(0);
   const [refresh, setRefresh] = useState(0);
+  const operations = useOperations(db,showDashboard||resources,refresh);
   const [result, setResult] = useState<{ page: number; rows: Signal[]; hasNext: boolean }>();
   const [selectedReference, setSelectedReference] = useState<string>();
   const [submissionReference, setSubmissionReference] = useState<string>();
@@ -301,6 +303,7 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
 
   return (
     <>
+      {showDashboard && <OperationsBoard db={db} data={operations}/>}
       {prioritiesTarget && createPortal(
         <OperationalPriorities
           suggestions={aiPriorities}
@@ -394,6 +397,7 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
                 <span className="flex flex-wrap gap-x-2 text-sm">
                   <span className={row.kind === "Need" ? "font-bold text-amber-300" : "font-bold text-teal-300"}>{row.kind}</span>
                   <strong>{signalTitle(row)}</strong>
+                  {resources && <Balance stock={operations?.inventory[row.reference]}/>} 
                   <span className="text-slate-300">{row.resource_reference ? "Added to Resources" : row.status}</span>
                 </span>
                 {!!media?.get(row.reference)?.length && (
@@ -410,6 +414,7 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
         {selected && (
           <aside ref={detailsRef} tabIndex={-1} className="min-w-0 break-words rounded-lg border border-[#203b50] bg-[#091d2c] p-4">
             <h3 className="text-lg font-semibold">{signalTitle(selected)}</h3>
+            {resources && <Inventory stock={operations?.inventory[selected.reference]}/>}
             <SignalMedia key={selected.reference} db={db} files={media === null ? null : media?.get(selected.reference)} />
             {selected.description && <p className="my-3 whitespace-pre-wrap text-sm text-slate-300">{selected.description}</p>}
             <dl className="my-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm text-slate-300">
