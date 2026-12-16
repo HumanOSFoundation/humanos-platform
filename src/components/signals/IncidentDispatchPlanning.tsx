@@ -1,4 +1,5 @@
 "use client";
+import TransportRoute from "./TransportRoute";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { getSignalsClient, type DispatchStatus, type DispatchReport as Report, type IncidentAssignment, type IncidentDispatchPlan } from "@/lib/humanitarian-signals";
@@ -11,6 +12,8 @@ export default function IncidentDispatchPlanning({ incidentId, assignments, assi
   assignmentLoadError: boolean;
 }) {
   const [reports,setReports] = useState<Report[]>([]);
+  const [version,setVersion]=useState(0);
+  const [finished,setFinished]=useState<Record<string,boolean>>({});
   const [plans, setPlans] = useState<IncidentDispatchPlan[]>();
   const [statuses, setStatuses] = useState<Record<string, DispatchStatus>>({});
   const [selected, setSelected] = useState<string>();
@@ -41,7 +44,7 @@ export default function IncidentDispatchPlanning({ incidentId, assignments, assi
     }
     void load();
     return () => controller.abort();
-  }, [incidentId]);
+  }, [incidentId,version]);
 
   async function savePlan(event: FormEvent<HTMLFormElement>, reference: string) {
     event.preventDefault();
@@ -128,11 +131,14 @@ export default function IncidentDispatchPlanning({ incidentId, assignments, assi
                   <div><dt className="text-slate-400">Recorded</dt><dd>{new Date(r.recorded_at).toLocaleString()}</dd></div>
                 </dl>
               </details>)}
-              {!sent && <p className="text-sm text-amber-200">Provide actual dispatch details before continuing. Check the destination and units against the original request.</p>}
-              {(!sent || (status==="Delivered" && !received?.confirmed)) &&
+              <TransportRoute incident={incidentId} reference={reference} origin={plan.origin} destination={plan.destination}
+                status={status} refresh={()=>setVersion(x=>x+1)}
+                ready={value=>setFinished(old=>old[reference]===value?old:{...old,[reference]:value})}/>
+              {!sent && status!=="Planned" && <p className="text-sm text-amber-200">Provide actual dispatch details before continuing. Check the destination and units against the original request.</p>}
+              {((!sent && status!=="Planned") || (sent && status==="Delivered" && !received?.confirmed)) &&
                 <ReportForm key={history[0]?.report_id ?? 0} incidentId={incidentId} assignment={assignment}
                   kind={sent ? "receipt" : "dispatch"} previous={history[0]?.report_id ?? 0} saved={setReports} />}
-              {sent && status !== "Delivered" && (
+              {sent && finished[reference] && status !== "Delivered" && (
                 <button type="button" disabled={pending} onClick={() => void advance(reference, status)}
                   className="rounded border border-teal-600 px-3 py-2 text-sm text-teal-200 disabled:opacity-50">
                   {status === "Planned" ? "Mark in transit" : "Mark delivered"}
@@ -193,7 +199,7 @@ function ReportForm({ incidentId, assignment, kind, previous, saved }: {
     const details: Record<string,string> = {};
     new FormData(event.currentTarget).forEach((value,key) => { details[key]=String(value).trim(); });
     const when=new Date(details.time);
-    if (!Number.isFinite(when.getTime()) || when.getTime()>Date.now()) return setError("Enter a valid time in the past.");
+    if (!Number.isFinite(when.getTime()) || when.getTime()>Date.now()) return setError("Actual date and time cannot be in the future.");
     details.time=when.toISOString();
     if (pickup && !details.vehicle && !details.tracking) return setError("Enter a vehicle or tracking reference.");
     const complete = !pickup && Number(details.quantity)===Number(assignment.assigned_quantity)
@@ -230,7 +236,7 @@ function ReportForm({ incidentId, assignment, kind, previous, saved }: {
       {pickup && <p className="sm:col-span-2 text-slate-300">Provide a vehicle or tracking reference.</p>}
       {field("place",pickup ? "Actual pickup location" : "Actual receiving location")}
       <label className="grid gap-1">{pickup ? "Departure" : "Receipt"} * ({Intl.DateTimeFormat().resolvedOptions().timeZone})
-        <input type="datetime-local" name="time" required className={input} /></label>
+        <input type="datetime-local" name="time" required className={input} />{error.startsWith("Actual date")&&<span className="text-rose-300">{error}</span>}</label>
       <label className="grid gap-1">{pickup ? "Dispatched" : "Total received to date"} ({assignment.unit}) *
         <input name="quantity" type="number" step="0.001" required min="0" max={assignment.assigned_quantity}
           defaultValue={pickup ? assignment.assigned_quantity : undefined} readOnly={pickup} className={input} /></label>
@@ -246,7 +252,7 @@ function ReportForm({ incidentId, assignment, kind, previous, saved }: {
       <label className="grid gap-1 sm:col-span-2">Notes<textarea name="notes" maxLength={600} className={input} /></label>
       <button type="submit" className="rounded bg-teal-300 px-3 py-2 font-semibold text-slate-950">
         {busy ? "Saving…" : pickup ? "Save dispatch details" : "Save receipt report"}</button>
-      {error && <p role="alert" className="text-rose-300">{error}</p>}
+      {error && !error.startsWith("Actual date") && <p role="alert" className="text-rose-300">{error}</p>}
     </fieldset>
   </form>;
 }

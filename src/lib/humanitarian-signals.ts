@@ -101,6 +101,14 @@ type SignalsDatabase = {
     Tables: Record<never, never>;
     Views: Record<never, never>;
     Functions: {
+      humanos_operations_summary: {
+        Args: Record<never,never>;
+        Returns: import("@/components/signals/OperationsBoard").OperationsData;
+      };
+      humanos_transport: {
+        Args:{p_incident:string;p_ref:string;p_action?:string;p_leg?:number;p_data?:Record<string,string>};
+        Returns: import("@/components/signals/TransportRoute").Leg[];
+      };
       humanos_signal_media: {
         Args: { p_references: string[] };
         Returns: SignalMediaFile[];

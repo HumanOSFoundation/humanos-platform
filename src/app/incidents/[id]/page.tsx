@@ -214,7 +214,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
   const location = (intake ? signalLocation(intake) : searchParams.get("location")) || "Unknown Location";
   const description =
     (intake ? intake.description : searchParams.get("description")) ?? "No description available for this incident.";
-  const status = "OPEN";
+
   const assignedTo = "Unassigned";
   const createdBy = "HumanOS";
 
@@ -295,10 +295,12 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
     return () => controller.abort();
   }, [id, intake]);
 
+  const closed = !!intake && savedStages?.some(s=>s.stage_index===10);
+  const status = closed ? "CLOSED" : "OPEN";
   const nextStageIndex = (savedStages?.at(-1)?.stage_index ?? 2) + 1;
   const workflowStages = intake ? initialWorkflowStages.map((stage, index): WorkflowStage => ({
     ...stage,
-    status: index < nextStageIndex ? "completed" : index === nextStageIndex ? "current" : "pending",
+    status: closed && index>=3 && !savedStages?.some(s=>s.stage_index===index) ? "pending" : index < nextStageIndex ? "completed" : index === nextStageIndex ? "current" : "pending",
   })) : localWorkflowStages;
   const timelineEvents = [
     ...(savedStages ?? []).slice().reverse().map(({ stage_index, completed_at }) => ({
@@ -599,7 +601,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
     ],
   };
 
-  const currentStageTitle = workflowStages.find((stage) => stage.status === "current")?.title ?? "Initial Assessment";
+  const currentStageTitle = closed ? "Closed" : workflowStages.find((stage) => stage.status === "current")?.title ?? "Initial Assessment";
   const currentRecommendations = recommendations[currentStageTitle] ?? recommendations["Initial Assessment"];
 
   const tabItems = [
@@ -2548,7 +2550,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                     fontWeight: 700,
                   }}
                 >
-                  {status}
+                  {closed ? "CLOSED · Only recorded steps shown as complete" : status}
                 </span>
               </div>
               <div
@@ -3128,7 +3130,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                   </div>
                 ) : activeTab === "Resources" && intake ? (
                   <div className="grid gap-4">
-                    <IncidentResourceCandidates key={id} incidentId={id} searchOnOpen assignments={assignments} onAssigned={setAssignments} />
+                    {!closed && <IncidentResourceCandidates key={id} incidentId={id} searchOnOpen assignments={assignments} onAssigned={setAssignments} />}
                     <section className="space-y-2 rounded-xl border border-[#203b50] bg-[#091d2c] p-4">
                       <h3 className="font-semibold text-slate-50">Assigned resources</h3>
                       {assignmentLoadError && <p role="alert">Could not load assignments. Reload to try again.</p>}
