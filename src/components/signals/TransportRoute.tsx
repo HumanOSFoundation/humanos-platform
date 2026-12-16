@@ -50,6 +50,12 @@ export default function TransportRoute({incident,reference,origin,destination,st
   const data:Record<string,string>={};
   new FormData(form).forEach((v,k)=>{data[k]=String(v).trim()});
   if(adding && !/^[+()0-9 .-]+$/.test(data.phone))return setError("Check the phone number.");
+  if(!adding) {
+    const parts = new Intl.DateTimeFormat("en-US", {timeZone:tz, year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23"}).formatToParts(new Date());
+    const part = (key:string) => parts.find(p=>p.type===key)?.value;
+    const now = part("year")+"-"+part("month")+"-"+part("day")+"T"+part("hour")+":"+part("minute");
+    if(data.actual.slice(0,16)>now) return setError("Future actual time");
+  }
   if(!adding&&!window.confirm(action==="depart"?"Record actual departure and transfer custody?":"Record arrival and custody handoff?"))return;
   setBusy(true);setError("");
   try{
@@ -108,7 +114,11 @@ export default function TransportRoute({incident,reference,origin,destination,st
        {planError&&<p role="alert" className="text-rose-300 sm:col-span-2">Estimated departure must follow the previous stage. ETA must follow departure. Check both time zones.</p>}
      </>:<>
        <div>{field("actual",(action==="depart"?"Actual departure":"Actual arrival")+" · "+tz,"","datetime-local")}
-       {actualError&&<p role="alert" className="text-rose-300">{action==="depart"?"Departure":"Arrival"} cannot be in the future or before the previous event in {tz}.</p>}</div>
+       {actualError&&<p role="alert" className="text-rose-300">{error==="Future actual time"
+         ? action==="depart" ? "Actual departure is in the future. Use Estimated departure when planning. Record the actual time only after pickup."
+         : "Actual arrival is in the future. Record it only after arrival."
+         : action==="depart" ? "Check the departure time. It must follow the previous handoff and cannot be later than now."
+         : "Check the arrival time. It cannot precede departure or be later than now."} Time zone: {tz}.</p>}</div>
        {field("custodian",action==="depart"?"Released by":"Received by")}
        {action==="arrive"&&field("proof","Handoff document reference")}
      </>}
