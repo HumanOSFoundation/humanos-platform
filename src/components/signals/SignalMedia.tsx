@@ -24,7 +24,7 @@ export default function SignalMedia({ db, files }: Props) {
   );
 }
 
-function Attachment({ db, file, index }: { db: SignalsClient; file: SignalMediaFile; index: number }) {
+export function Attachment({ db, file, index }: { db: SignalsClient; file: SignalMediaFile; index: number }) {
   const [attempt, setAttempt] = useState(0);
   const [previewFailed, setPreviewFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
