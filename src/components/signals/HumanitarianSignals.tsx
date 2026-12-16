@@ -336,7 +336,7 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
                   <Link href={incidentPath(incident.incident_id)} className="text-teal-200 underline">{incident.title || incident.reference}</Link>
                 </h4>
                 <p className="text-xs text-slate-400">{[incident.reference, incident.location_text].filter(Boolean).join(" · ")}</p>
-                {incident.required_quantity === null ? (
+                {incident.required_quantity !== null && !incident.unit ? <p>Multiple products or units · See Resources for individual quantities.</p> : incident.required_quantity === null ? (
                   <p className="text-sm text-slate-300">Required quantity has not been confirmed.</p>
                 ) : (
                   <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
