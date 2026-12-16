@@ -1,5 +1,6 @@
 "use client";
 
+import SignalMedia from "./SignalMedia";
 import PrioritySuggestion from "./PrioritySuggestion";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -12,6 +13,8 @@ import {
   incidentPath,
   incidentStageNames,
   readSignals,
+  readSignalMedia,
+  type SignalMediaFile,
   readFullSubmission,
   refreshInterval,
   signalLocation,
@@ -215,6 +218,17 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
 
   const current = result?.page === page ? result : undefined;
   const rows = current?.rows ?? [];
+  const [media, setMedia] = useState<Map<string, SignalMediaFile[]> | null>();
+  useEffect(() => {
+    if (!current) return;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    readSignalMedia(db, current.rows, signal).then(
+      files => { if (!signal.aborted) setMedia(files); },
+      () => { if (!signal.aborted) setMedia(null); },
+    );
+    return () => controller.abort();
+  }, [current, db]);
   const needsReview = (row: Signal) => row.status === "New" || row.status === "Under Review";
   const groups = {
     all: rows,
@@ -382,6 +396,11 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
                   <strong>{signalTitle(row)}</strong>
                   <span className="text-slate-300">{row.resource_reference ? "Added to Resources" : row.status}</span>
                 </span>
+                {!!media?.get(row.reference)?.length && (
+                  <span className="block text-xs font-semibold text-teal-300">
+                    Photos &amp; videos ({media.get(row.reference)?.length})
+                  </span>
+                )}
                 {row.description && <span className="line-clamp-2 text-sm text-slate-300">{row.description}</span>}
                 <span className="text-xs text-slate-400">{[row.reference, signalLocation(row)].filter(Boolean).join(" · ")}</span>
               </button>
@@ -391,6 +410,7 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
         {selected && (
           <aside ref={detailsRef} tabIndex={-1} className="min-w-0 break-words rounded-lg border border-[#203b50] bg-[#091d2c] p-4">
             <h3 className="text-lg font-semibold">{signalTitle(selected)}</h3>
+            <SignalMedia key={selected.reference} db={db} files={media === null ? null : media?.get(selected.reference)} />
             {selected.description && <p className="my-3 whitespace-pre-wrap text-sm text-slate-300">{selected.description}</p>}
             <dl className="my-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm text-slate-300">
               <dt>Reference</dt><dd>{selected.reference}</dd>

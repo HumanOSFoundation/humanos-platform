@@ -95,6 +95,10 @@ type SignalsDatabase = {
     Tables: Record<never, never>;
     Views: Record<never, never>;
     Functions: {
+      humanos_signal_media: {
+        Args: { p_references: string[] };
+        Returns: SignalMediaFile[];
+      };
       humanos_get_full_submission: {
         Args: { p_reference: string };
         Returns: FullSubmission[];
@@ -231,4 +235,33 @@ export function signalTitle(signal: Signal) {
 
 export function incidentPath(incidentId: string) {
   return `/incidents/${encodeURIComponent(incidentId)}?source=signals`;
+}
+
+export type SignalMediaFile = {
+  reference: string;
+  bucket: "need-evidence" | "capability-evidence";
+  object_path: string;
+  mime: string;
+  bytes: number;
+};
+
+export const mediaFormats = new Map([
+  ["image/jpeg", "jpg"], ["image/png", "png"], ["image/heic", "heic"],
+  ["video/mp4", "mp4"], ["video/quicktime", "mov"],
+]);
+
+export async function readSignalMedia(db: SignalsClient, rows: Signal[], signal: AbortSignal) {
+  const grouped = new Map<string, SignalMediaFile[]>(rows.map(row => [row.reference, []]));
+  if (!rows.length) return grouped;
+  const { data, error } = await db.rpc("humanos_signal_media", {
+    p_references: Array.from(grouped.keys()),
+  }).abortSignal(signal);
+  if (error) throw error;
+  for (const file of data ?? []) {
+    const row = rows.find(item => item.reference === file.reference);
+    if (!row || file.bucket !== (row.kind === "Need" ? "need-evidence" : "capability-evidence")) continue;
+    if (!mediaFormats.has(file.mime) || !file.object_path || file.bytes <= 0 || file.bytes > 52428800) continue;
+    grouped.get(file.reference)?.push(file);
+  }
+  return grouped;
 }
