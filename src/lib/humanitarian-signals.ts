@@ -99,12 +99,14 @@ export type IncidentProgress = {
 export type CatalogOffer=Signal & {category:string|null;products:string|null;original:number|null;stock_unit:string|null;available:number|null;suggested:boolean;required:number|null};
 export type ReviewData={step:number;blocker:string|null;total:number;planned:number;moved:number;delivered:number;confirmed:number;history:{step:number;recorded:string;verified:string|null;detail:string|null;source:string|null;reason:string|null}[]};
 export type IncidentFile=SignalMediaFile & {stage:number;note:string;at:string;operator:string};
+export type AssignmentBalance={original:number;assigned:number;before:number|null;available:number;other:number;maximum:number};
 export type ChangeEventRow={id:number;incident:string;ref:string;title:string|null;status:string;action:string;before:number;after:number;unit:string;actor:string;at:string;reason:string;proof:string|null;reported:number|null};
 type SignalsDatabase = {
   public: {
     Tables: Record<never, never>;
     Views: Record<never, never>;
     Functions: {
+      humanos_assignment_balances: {Args:{p_id:string}; Returns:Record<string,AssignmentBalance>};
       humanos_assignment_changes: {
         Args:{p_id?:string;p_ref?:string;p_action?:string;p_version?:number;p_qty?:number;p_reason?:string;p_proof?:string;p_status?:string};
         Returns:ChangeEventRow[];
