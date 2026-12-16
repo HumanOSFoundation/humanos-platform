@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import IncidentDispatchPlanning from "@/components/signals/IncidentDispatchPlanning";
+import IncidentMedia from "@/components/signals/IncidentMedia";
+import AssignmentManager from "@/components/signals/AssignmentManager";
 import IncidentMapLocation from "@/components/map/IncidentMapLocation";
 import IncidentResourceCandidates from "@/components/signals/IncidentResourceCandidates";
 import { useParams, useSearchParams } from "next/navigation";
@@ -253,6 +255,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
     },
   ]);
 
+  const [allocationVersion,refreshAllocations]=useState(0);
   const [assignments, setAssignments] = useState<IncidentAssignment[]>();
   const [assignmentLoadError, setAssignmentLoadError] = useState(false);
 
@@ -268,7 +271,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
         else setAssignments(data ?? []);
       });
     return () => controller.abort();
-  }, [id, intake]);
+  }, [id, intake,allocationVersion]);
 
   const tabItems = [
     "Overview",
@@ -2739,6 +2742,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                   </button>
                 ))}
               </div>
+              {intake&&<IncidentMedia key={id} incident={id} step={nextStageIndex}/>} 
 
               <div
                 style={{
@@ -3158,25 +3162,15 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                   </div>
                 ) : activeTab === "Resources" && intake ? (
                   <div className="grid gap-4">
-                    {!closed && <IncidentResourceCandidates key={id} incidentId={id} searchOnOpen assignments={assignments} onAssigned={setAssignments} />}
                     <section className="space-y-2 rounded-xl border border-[#203b50] bg-[#091d2c] p-4">
                       <h3 className="font-semibold text-slate-50">Assigned resources</h3>
-                      {assignmentLoadError && <p role="alert">Could not load assignments. Reload to try again.</p>}
+                      {assignmentLoadError && <p role="alert">Could not load assignments. Reload before changing quantities.</p>}
                       {!assignments && !assignmentLoadError && <p role="status">Loading assignments…</p>}
-                      {assignments?.length === 0 && <p className="text-sm text-slate-300">No resources have been assigned to this incident.</p>}
-                      {!!assignments?.length && (
-                        <>
-                          <ul className="text-sm text-slate-300">
-                            {assignments.map((item) => (
-                              <li key={item.resource_reference}>{item.resource_reference} · {item.assigned_quantity} {item.unit}</li>
-                            ))}
-                          </ul>
-                          <p className="text-sm text-slate-300">
-                            Each offer is recorded separately. Different products and units are not added together.
-                          </p>
-                        </>
-                      )}
+                      {assignments?.length===0&&<p>No active assignments.</p>}
+                      {assignments&&!assignmentLoadError&&<AssignmentManager key={id} incident={id} assignments={assignments} closed={Boolean(closed)}
+                       changed={()=>{setFindings("");setSource("");setAttested(false);refreshAllocations(v=>v+1)}}/>}
                     </section>
+                    {!closed && <IncidentResourceCandidates key={id+":"+allocationVersion} incidentId={id} searchOnOpen assignments={assignments} onAssigned={rows=>{setAssignments(rows);setAttested(false)}} />}
                     <Link className="text-sm text-teal-300 underline" href="/resources">Browse all registered offers</Link>
                   </div>
                 ) : activeTab === "Resources" ? (
