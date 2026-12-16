@@ -1,16 +1,16 @@
 "use client";
 import { OperationsBoard, Inventory, Balance, useOperations } from "./OperationsBoard";
 
+import { useOperator } from "./OperatorGate";
 import SignalMedia from "./SignalMedia";
 import PrioritySuggestion from "./PrioritySuggestion";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   advanceSignal,
-  getSignalsClient,
   incidentPath,
   incidentStageNames,
   readSignals,
@@ -35,76 +35,13 @@ const HumanitarianMap = dynamic(() => import("@/components/map/HumanitarianMap")
 const buttonStyle = "rounded-md border border-[#315469] px-3 py-2 text-sm disabled:opacity-40";
 
 export default function HumanitarianSignals({ resources = false, prioritiesTarget }: { resources?: boolean; prioritiesTarget?: HTMLDivElement | null }) {
-  const [db, setDb] = useState<SignalsClient>();
-  const [userId, setUserId] = useState<string | null>();
-  const configError = !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-  useEffect(() => {
-    const client = getSignalsClient();
-    if (!client) return;
-    const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
-      if (event === "INITIAL_SESSION" || event === "SIGNED_IN" || event === "SIGNED_OUT") {
-        setDb(client);
-        setUserId(session?.user.id ?? null);
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
+  const { db, userId } = useOperator();
 
   return (
     <section aria-label={resources ? "Resources" : "Humanitarian Signals"} className="mt-[18px] rounded-xl border border-[#203b50] bg-[#0d2639] p-[18px] text-slate-50">
       <h2 className="mb-4 text-lg font-semibold">{resources ? "Registered Offers" : prioritiesTarget ? "Operations overview" : "Signals and incident follow-up"}</h2>
-      {configError && <p role="alert">Supabase is unavailable. Check the app configuration.</p>}
-      {!configError && (!db || userId === undefined) && <p role="status">Checking session…</p>}
-      {db && userId === null && <OperatorSignIn db={db} />}
-      {prioritiesTarget && !userId && createPortal(
-        <OperationalPriorities message={configError ? "Signals unavailable." : userId === null ? "Sign in to see operational priorities." : "Checking session…"} />,
-        prioritiesTarget,
-      )}
-      {db && userId && <SignalInbox key={userId} db={db} resources={resources} prioritiesTarget={prioritiesTarget} />}
+      <SignalInbox key={userId} db={db} resources={resources} prioritiesTarget={prioritiesTarget} />
     </section>
-  );
-}
-
-function OperatorSignIn({ db }: { db: SignalsClient }) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-
-  async function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const credentials = new FormData(form);
-    setPending(true);
-    setError("");
-    try {
-      const { error } = await db.auth.signInWithPassword({
-        email: String(credentials.get("email")),
-        password: String(credentials.get("password")),
-      });
-      if (error) throw error;
-    } catch {
-      setError("Sign-in failed. Check your credentials and try again.");
-    } finally {
-      form.reset();
-      setPending(false);
-    }
-  }
-
-  return (
-    <form onSubmit={signIn} className="grid max-w-sm gap-3">
-      <p className="text-sm text-slate-300">Sign in with your HumanOS operator account.</p>
-      <label className="grid gap-1 text-sm">
-        Email
-        <input name="email" type="email" autoComplete="username" required className={buttonStyle} />
-      </label>
-      <label className="grid gap-1 text-sm">
-        Password
-        <input name="password" type="password" autoComplete="current-password" required className={buttonStyle} />
-      </label>
-      <button type="submit" disabled={pending} className={buttonStyle}>Sign in</button>
-      {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-    </form>
   );
 }
 
