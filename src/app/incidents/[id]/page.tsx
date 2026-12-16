@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import IncidentTimeline from "@/components/signals/IncidentTimeline";
 import IncidentDispatchPlanning from "@/components/signals/IncidentDispatchPlanning";
 import IncidentMedia from "@/components/signals/IncidentMedia";
 import AssignmentManager from "@/components/signals/AssignmentManager";
@@ -4103,6 +4104,8 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                       </div>
                     </div>
                   </div>
+                ) : activeTab === "Timeline" && intake ? (
+                  <IncidentTimeline key={id} id={id} />
                 ) : activeTab === "Timeline" ? (
                   <div style={{ display: "grid", gap: "16px" }}>
                     <div style={{ padding: "20px", borderRadius: "16px", border: "1px solid #203b50", background: "#0d2639" }}>

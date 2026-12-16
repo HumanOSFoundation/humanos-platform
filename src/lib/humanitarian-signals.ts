@@ -1,5 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+export type IncidentEvent = {at:string|null; actor:string|null; title:string; details:Record<string,string|number>};
+
 export type SignalStatus = "New" | "Under Review" | "Verified" | "Converted to Incident";
 
 export type Signal = {
@@ -107,6 +109,7 @@ type SignalsDatabase = {
     Tables: Record<never, never>;
     Views: Record<never, never>;
     Functions: {
+      humanos_incident_timeline: {Args:{p_id:string}; Returns:IncidentEvent[]};
       humanos_assignment_balances: {Args:{p_id:string}; Returns:Record<string,AssignmentBalance>};
       humanos_assignment_changes: {
         Args:{p_id?:string;p_ref?:string;p_action?:string;p_version?:number;p_qty?:number;p_reason?:string;p_proof?:string;p_status?:string};
