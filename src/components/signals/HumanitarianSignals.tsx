@@ -415,7 +415,7 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
           <aside ref={detailsRef} tabIndex={-1} className="min-w-0 break-words rounded-lg border border-[#203b50] bg-[#091d2c] p-4">
             <h3 className="text-lg font-semibold">{signalTitle(selected)}</h3>
             {resources && <Inventory stock={operations?.inventory[selected.reference]}/>}
-            <SignalMedia key={selected.reference} db={db} files={media === null ? null : media?.get(selected.reference)} />
+            <SignalMedia key={`media:${selected.reference}`} db={db} files={media === null ? null : media?.get(selected.reference)} />
             {selected.description && <p className="my-3 whitespace-pre-wrap text-sm text-slate-300">{selected.description}</p>}
             <dl className="my-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm text-slate-300">
               <dt>Reference</dt><dd>{selected.reference}</dd>
@@ -437,7 +437,7 @@ function SignalInbox({ db, resources, prioritiesTarget }: { db: SignalsClient; r
               <dt>Review status</dt><dd>{selected.status}</dd>
             </dl>
             {!resources && selected.kind === "Need" && selected.status !== "Converted to Incident" && (
-              <PrioritySuggestion key={selected.reference} db={db} reference={selected.reference} onSuggested={() => setRefresh((value) => value + 1)} />
+              <PrioritySuggestion key={`priority:${selected.reference}`} db={db} reference={selected.reference} onSuggested={() => setRefresh((value) => value + 1)} />
             )}
             {action && <button type="button" className="rounded-md bg-teal-300 px-3 py-2 text-sm font-semibold text-[#06202b] disabled:opacity-50" disabled={pending} onClick={() => void advance(selected)}>{pending ? "Saving…" : action.label}</button>}
             {!resources && needsReview(selected) && (
