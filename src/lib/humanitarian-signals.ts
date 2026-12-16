@@ -217,7 +217,10 @@ export function getSignalsClient() {
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return undefined;
 
-  client ??= createClient<SignalsDatabase>(url, key);
+  // Keep credentials in this document only. Never import sessions from a URL or another tab.
+  client ??= createClient<SignalsDatabase>(url, key, {
+    auth: { persistSession: false, detectSessionInUrl: false, autoRefreshToken: true },
+  });
   return client;
 }
 
