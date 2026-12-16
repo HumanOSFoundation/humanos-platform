@@ -38,7 +38,7 @@ export default function IncidentResourceCandidates({ incidentId, searchOnOpen = 
   return (
     <section aria-label="Potential resources" className="space-y-3 rounded-xl border border-[#203b50] bg-[#091d2c] p-4">
       <h3 className="font-semibold text-slate-50">Potential resources</h3>
-      <p className="text-sm text-slate-300">Search registered offers in the same country by the linked request’s category. Confirm supply, quantity and delivery before assigning.</p>
+      <p className="text-sm text-slate-300">Search verified offers by product across countries. Local category matches are also shown. Confirm packaging, quantities and delivery before assigning.</p>
       <button type="button" className="rounded-lg border border-teal-600 px-3 py-2 text-sm text-teal-200 disabled:opacity-50"
         disabled={Boolean(search && !result)} onClick={() => { setResult(undefined); setSelectedReference(undefined); setSearch(search + 1); }}>
         Find registered offers
@@ -51,6 +51,9 @@ export default function IncidentResourceCandidates({ incidentId, searchOnOpen = 
             <li key={offer.reference} className="space-y-1 rounded-lg border border-[#203b50] p-3 text-sm">
               <h4 className="font-semibold text-slate-50">{signalTitle(offer)}</h4>
               <p className="text-slate-300">{[offer.reference, signalLocation(offer)].filter(Boolean).join(" · ")}</p>
+              {offer.registered_details?.Route && (
+                <p className="text-teal-200">{offer.registered_details.Route} · {offer.registered_details.Match}</p>
+              )}
               <button type="button" aria-expanded={selectedReference === offer.reference}
                 className="text-teal-300 underline"
                 onClick={() => setSelectedReference(selectedReference === offer.reference ? undefined : offer.reference)}>
@@ -138,6 +141,10 @@ function AssignOffer({ incidentId, reference, existing, onAssigned }: {
         <label className="grid gap-1">
           Common unit (e.g., liters)
           <input name="unit" required maxLength={30} defaultValue={existing?.unit} readOnly={Boolean(existing)} className={inputStyle} />
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" required className="mt-1" />
+          I confirmed that all three quantities use the same unit, including any package conversion.
         </label>
         <button className="w-fit rounded border border-teal-600 px-3 py-2 text-teal-200" type="submit">
           {pending ? "Saving…" : "Assign resource"}
