@@ -334,7 +334,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
         if (error) throw error;
         setSavedStages(data ?? []);
       } catch {
-        setWorkflowError("Could not confirm the update. Try again or reload to check the saved stage.");
+        setWorkflowError(currentIndex === 10 ? "Closure not confirmed. Check receipt confirmation for every assignment in Logistics and reload." : "Could not confirm the update. Try again or reload to check the saved stage.");
       } finally {
         setSavingWorkflow(false);
       }
@@ -4108,7 +4108,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                     </div>
                   </div>
                 ) : activeTab === "Logistics" && intake ? (
-                  <IncidentDispatchPlanning key={id} incidentId={id} assignments={assignments} assignmentLoadError={assignmentLoadError} />
+                  <IncidentDispatchPlanning requestLocation={location} requestDescription={description} key={id} incidentId={id} assignments={assignments} assignmentLoadError={assignmentLoadError} />
                 ) : activeTab === "Logistics" ? (
                   <div style={{ display: "grid", gap: "18px" }}>
                     <div style={{ padding: "20px", borderRadius: "16px", border: "1px solid #203b50", background: "#0d2639", display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "18px", alignItems: "start" }}>
