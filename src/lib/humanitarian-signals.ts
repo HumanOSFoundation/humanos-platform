@@ -75,6 +75,7 @@ export type AiPriority = {
 };
 
 export type IncidentDispatchPlan = {
+  plan_notes?: {text:string;at:string;by:string}[];
   resource_reference: string; origin: string; destination: string; planned_date: string; planned_at: string;
 };
 
@@ -177,6 +178,10 @@ type SignalsDatabase = {
       humanos_advance_dispatch_plan: {
         Args: { p_incident_id: string; p_resource_reference: string; p_expected_status: DispatchStatus };
         Returns: DispatchStatus;
+      };
+      humanos_dispatch_plans_with_notes: {
+        Args: { p_incident_id: string; p_resource_reference?: string; p_origin?: string; p_destination?: string; p_planned_date?: string; p_note?: string; p_append?: boolean; p_expected_at?: string };
+        Returns: IncidentDispatchPlan[];
       };
       humanos_incident_dispatch_plans: {
         Args: { p_incident_id: string; p_resource_reference?: string; p_origin?: string; p_destination?: string; p_planned_date?: string };
