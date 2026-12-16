@@ -96,6 +96,8 @@ export type IncidentProgress = {
   assigned_quantity: number; planned_quantity: number; in_transit_quantity: number; delivered_quantity: number;
 };
 
+export type CatalogOffer=Signal & {category:string|null;products:string|null;original:number|null;stock_unit:string|null;available:number|null;suggested:boolean;required:number|null};
+export type ReviewData={step:number;blocker:string|null;total:number;planned:number;moved:number;delivered:number;confirmed:number;history:{step:number;recorded:string;verified:string|null;detail:string|null;source:string|null;reason:string|null}[]};
 type SignalsDatabase = {
   public: {
     Tables: Record<never, never>;
@@ -172,6 +174,8 @@ type SignalsDatabase = {
         Args: { p_incident_id: string; p_resource_reference?: string; p_required?: number; p_offered?: number; p_assigned?: number; p_unit?: string };
         Returns: IncidentAssignment[];
       };
+      humanos_resource_catalog: { Args:{p_id:string};Returns:CatalogOffer[] };
+      humanos_stage_review: { Args:{p_id:string;p_step?:number;p_detail?:string;p_source?:string};Returns:ReviewData };
       humanos_incident_workflow: {
         Args: { p_incident_id: string; p_complete_stage: number | null };
         Returns: IncidentStageCompletion[];

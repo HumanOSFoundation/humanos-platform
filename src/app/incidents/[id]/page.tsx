@@ -270,6 +270,38 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
     return () => controller.abort();
   }, [id, intake]);
 
+  const tabItems = [
+    "Overview",
+    "Needs",
+    "Resources",
+    "Organizations",
+    "Logistics",
+    "Tasks",
+    "Documents",
+    "Timeline",
+  ] as const;
+
+  const visibleTabs = intake ? tabItems.filter((tab) =>
+    tab !== "Organizations" && tab !== "Tasks" && tab !== "Documents"
+  ) : tabItems;
+
+  const [activeTab, setActiveTab] = useState<(typeof tabItems)[number]>("Overview");
+
+  const [stageReview,setStageReview]=useState<import("@/lib/humanitarian-signals").ReviewData>();
+  const [reviewVersion,updateReview]=useState(0);
+  const [source,setSource]=useState("");
+  const [findings,setFindings]=useState("");
+  const [attested,setAttested]=useState(false);
+  const stagePrompt=[
+   "","","","What happened, where, and what remains unverified?",
+   "List confirmed needs, quantities, units, and any gaps in the assessment.",
+   "Explain how the assigned resources address the incident and any remaining gaps.",
+   "Which organizations accepted responsibility, and what did each agree to do?",
+   "Confirm the dispatch plans and responsible carriers.",
+   "Document field deployment and handoffs.",
+   "Document monitoring results, delivered quantities and discrepancies.",
+   "Record the outcome and how any remaining needs were resolved."
+  ];
   const [savedStages, setSavedStages] = useState<IncidentStageCompletion[]>();
   const [workflowError, setWorkflowError] = useState("");
   const [savingWorkflow, setSavingWorkflow] = useState(false);
@@ -281,19 +313,19 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
       try {
         const db = getSignalsClient();
         if (!db) throw new Error();
-        const { data, error } = await db.rpc("humanos_incident_workflow", {
-          p_incident_id: id,
-          p_complete_stage: null,
-        }).abortSignal(controller.signal);
-        if (error) throw error;
-        if (!controller.signal.aborted) setSavedStages(data ?? []);
+        const {data,error}=await db.rpc("humanos_stage_review",{p_id:id}).abortSignal(controller.signal);
+        if(error||!data)throw Error();
+        if(!controller.signal.aborted){
+          setStageReview(data);
+          setSavedStages(data.history.filter(h=>h.verified||data.step>10).map(h=>({stage_index:h.step,completed_at:h.verified||h.recorded})));
+        }
       } catch {
         if (!controller.signal.aborted) setWorkflowError("Could not load saved workflow. Reload to try again.");
       }
     }
     void loadWorkflow();
     return () => controller.abort();
-  }, [id, intake]);
+  }, [id, intake,activeTab,reviewVersion,assignments]);
 
   const closed = !!intake && savedStages?.some(s=>s.stage_index===10);
   const status = closed ? "CLOSED" : "OPEN";
@@ -329,12 +361,10 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
       try {
         const db = getSignalsClient();
         if (!db) throw new Error();
-        const { data, error } = await db.rpc("humanos_incident_workflow", {
-          p_incident_id: id,
-          p_complete_stage: currentIndex,
-        });
-        if (error) throw error;
-        setSavedStages(data ?? []);
+        if(!attested||stageReview?.step!==currentIndex||stageReview.blocker)return;
+        const {error}=await db.rpc("humanos_stage_review",{p_id:id,p_step:currentIndex,p_detail:findings.trim(),p_source:source.trim()});
+        if(error){setWorkflowError(error.code==="P0001"?error.message:"Could not verify this step. Reload and retry.");return;}
+        setAttested(false);setFindings("");setSource("");setStageReview(undefined);updateReview(x=>x+1);
       } catch {
         setWorkflowError(currentIndex === 10 ? "Closure not confirmed. Check receipt confirmation for every assignment in Logistics and reload." : "Could not confirm the update. Try again or reload to check the saved stage.");
       } finally {
@@ -603,23 +633,6 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
 
   const currentStageTitle = closed ? "Closed" : workflowStages.find((stage) => stage.status === "current")?.title ?? "Initial Assessment";
   const currentRecommendations = recommendations[currentStageTitle] ?? recommendations["Initial Assessment"];
-
-  const tabItems = [
-    "Overview",
-    "Needs",
-    "Resources",
-    "Organizations",
-    "Logistics",
-    "Tasks",
-    "Documents",
-    "Timeline",
-  ] as const;
-
-  const visibleTabs = intake ? tabItems.filter((tab) =>
-    tab !== "Organizations" && tab !== "Tasks" && tab !== "Documents"
-  ) : tabItems;
-
-  const [activeTab, setActiveTab] = useState<(typeof tabItems)[number]>("Overview");
 
   const initialNeeds = intake ? [{
     id: intake.reference,
@@ -2792,6 +2805,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                         {workflowStages.map((stage, index) => {
                           const isCompleted = stage.status === "completed";
                           const isCurrent = stage.status === "current";
+                          const record=stageReview?.history.find(h=>h.step===index);
                           return (
                             <div
                               key={stage.title}
@@ -2871,11 +2885,25 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                                 >
                                   {isCompleted ? "Completed" : isCurrent ? "In progress" : "Pending"}
                                 </div>
+                                {intake&&record&&<details className="mt-2 text-sm text-slate-300">
+                                  <summary className="cursor-pointer">{record.verified?"View evidence":record.reason||"Previous manual entry · "+formatDateTime(record.recorded)}</summary>
+                                  <p>{record.detail||record.reason||"No supporting record. Previous click retained for audit."}</p>{record.source&&<p>Source: {record.source}</p>}
+                                </details>}
+                                {intake&&isCurrent&&stageReview&&<div className="mt-3 grid gap-2 text-sm text-slate-200">
+                                  <p>Assigned: {stageReview.total} · Planned: {stageReview.planned} · Departed: {stageReview.moved} · Delivered: {stageReview.delivered} · Receipts: {stageReview.confirmed}</p>
+                                  {stageReview.blocker?<p className="text-amber-200">{stageReview.blocker}</p>:<>
+                                   <label className="grid gap-1">{stagePrompt[index]}<textarea className="rounded border border-slate-600 bg-[#071926] p-2" maxLength={1200} value={findings} onChange={e=>{setFindings(e.target.value);setAttested(false)}} placeholder="Findings (at least 15 characters). No patient identifiers."/></label>
+                                   <label className="grid gap-1">Source or document reference<input className="rounded border border-slate-600 bg-[#071926] p-2" maxLength={180} value={source} onChange={e=>{setSource(e.target.value);setAttested(false)}}/></label>
+                                   <label><input type="checkbox" checked={attested} onChange={e=>setAttested(e.target.checked)}/> I verified this step against the cited source.</label>
+                                  </>}
+                                  <div className="flex gap-4"><button className="underline text-teal-200" onClick={()=>setActiveTab("Resources")}>Browse resources</button>
+                                  {index>=7&&<button className="underline text-teal-200" onClick={()=>setActiveTab("Logistics")}>Open logistics</button>}</div>
+                                </div>}
                                 {isCurrent ? (
                                   <button
                                     type="button"
                                     onClick={completeCurrentStage}
-                                    disabled={Boolean(intake && (!savedStages || savingWorkflow))}
+                                    disabled={Boolean(intake && (!savedStages || savingWorkflow || !attested || !stageReview || stageReview.blocker || findings.trim().length<15 || source.trim().length<3))}
                                     style={{
                                       marginTop: "14px",
                                       padding: "10px 14px",
@@ -2888,7 +2916,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                                       cursor: "pointer",
                                     }}
                                   >
-                                    {savingWorkflow ? "Saving…" : "Complete Current Step"}
+                                    {savingWorkflow ? "Saving…" : intake ? index===10?"Verify and close incident":"Verify with evidence" : "Complete Current Step"}
                                   </button>
                                 ) : null}
                               </div>
@@ -3082,7 +3110,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                             <div>{row.category}</div>
                             <div>{row.description}</div>
                             <div>
-                              {intake && row.id === intake.reference && assignments?.length ? `${assignments[0].required_quantity} ${assignments[0].unit}` : [row.quantity, row.unit].filter(Boolean).join(" ") || "—"}
+                              {intake && row.id === intake.reference && assignments?.length ? assignments.length>1?"See Resources by product":`${assignments[0].required_quantity} ${assignments[0].unit}` : [row.quantity, row.unit].filter(Boolean).join(" ") || "—"}
                             </div>
                             <div>
                               <span
@@ -3144,7 +3172,7 @@ function IncidentWorkspace({ id, intake }: { id: string; intake?: Signal }) {
                             ))}
                           </ul>
                           <p className="text-sm text-slate-300">
-                            Remaining to assign: {Number((assignments[0].required_quantity - assignments.reduce((sum, item) => sum + item.assigned_quantity, 0)).toFixed(3))} {assignments[0].unit}
+                            Each offer is recorded separately. Different products and units are not added together.
                           </p>
                         </>
                       )}
