@@ -1,10 +1,11 @@
 "use client";
+import {ResourceAudit} from "./AssignmentManager";
 import Link from "next/link";
 import { useEffect,useState } from "react";
 import { incidentPath, type SignalsClient } from "@/lib/humanitarian-signals";
 
 type Movement={incident:string;ref:string;reserved:string;departed:string;qty:number;balance:number;status:string;received:boolean;destination:string;by:string};
-type Stock={original:number|null;unit:string;available:number|null;history:Movement[]|null};
+type Stock={reference:string;original:number|null;unit:string;available:number|null;history:Movement[]|null};
 type Match={ref:string;qty:number|null;unit:string;country:string};
 type Need={remaining:number|null;unit:string|null;reference:string;title:string;incident_id:string;location_text:string;priority:string;ai:string;submitted_at:string;duplicate:boolean;affected:string;matches:Match[]|null};
 type Alert={id:string;ref:string;leg?:number;eta?:string};
@@ -48,6 +49,7 @@ export function Inventory({stock}:{stock?:Stock}){
     <p>{m.departed?"Dispatched "+date(m.departed):"Departure not recorded"} · {m.by||"—"} → {m.destination||"Destination pending"}</p>
    </article>)}
   </details>
+  <ResourceAudit key={stock.reference} reference={stock.reference}/>
  </section>
 }
 export function OperationsBoard({data,db}:{data?:OperationsData|null;db:SignalsClient}){
