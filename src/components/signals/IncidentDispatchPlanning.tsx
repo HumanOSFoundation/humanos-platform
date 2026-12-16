@@ -28,7 +28,7 @@ export default function IncidentDispatchPlanning({ incidentId, assignments, assi
         const db = getSignalsClient();
         if (!db) throw new Error();
         const [list, tracking, records] = await Promise.all([
-          db.rpc("humanos_incident_dispatch_plans", { p_incident_id: incidentId }).abortSignal(controller.signal),
+          db.rpc("humanos_dispatch_plans_with_notes", { p_incident_id: incidentId }).abortSignal(controller.signal),
           db.rpc("humanos_list_dispatch_statuses", { p_incident_id: incidentId }).abortSignal(controller.signal),
           db.rpc("humanos_dispatch_reports", { p_incident_id: incidentId }).abortSignal(controller.signal),
         ]);
@@ -55,18 +55,46 @@ export default function IncidentDispatchPlanning({ incidentId, assignments, assi
     try {
       const db = getSignalsClient();
       if (!db) throw new Error();
-      const { data, error } = await db.rpc("humanos_incident_dispatch_plans", {
+      const { data, error } = await db.rpc("humanos_dispatch_plans_with_notes", {
         p_incident_id: incidentId,
         p_resource_reference: reference,
         p_origin: String(fields.get("origin")).trim(),
         p_destination: String(fields.get("destination")).trim(),
         p_planned_date: String(fields.get("date")),
+        p_note: String(fields.get("note") ?? "").trim(),
       });
       if (error) throw error;
       setPlans(data ?? []);
       setSelected(undefined);
     } catch {
       setSaveError("Could not confirm the dispatch plan. Try again or reload.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function addNote(event: FormEvent<HTMLFormElement>, plan: IncidentDispatchPlan) {
+    event.preventDefault();
+    if (pending) return;
+    const form = event.currentTarget;
+    const note = String(new FormData(form).get("note") ?? "").trim();
+    setSelected(plan.resource_reference);
+    if (!note) return setSaveError("Enter a dispatch note.");
+    setPending(true);
+    setSaveError("");
+    try {
+      const db = getSignalsClient();
+      if (!db) throw new Error();
+      const { data, error } = await db.rpc("humanos_dispatch_plans_with_notes", {
+        p_incident_id: incidentId, p_resource_reference: plan.resource_reference,
+        p_expected_at: plan.planned_at, p_append: true, p_note: note,
+      });
+      if (error || !data) throw error;
+      setPlans(data);
+      form.reset();
+      setSelected(undefined);
+    } catch {
+      setSaveError("Note not confirmed. Copy your text and reload to check the plan before retrying.");
     } finally {
       setPending(false);
     }
@@ -119,6 +147,23 @@ export default function IncidentDispatchPlanning({ incidentId, assignments, assi
                 <dt>Delivery destination</dt><dd>{plan.destination}</dd>
                 <dt>Planned date</dt><dd>{plan.planned_date}</dd>
               </dl>
+              <section className="space-y-2 rounded border border-[#315469] p-3 text-sm">
+                <h4 className="font-semibold text-teal-200">Dispatch notes</h4>
+                <div aria-live="polite">
+                  {plan.plan_notes?.map(note => <div key={note.at} className="mb-2">
+                    <time className="text-xs text-slate-400" dateTime={note.at}>{new Date(note.at).toLocaleString()}</time>
+                    <p className="whitespace-pre-wrap break-words">{note.text}</p>
+                  </div>)}
+                </div>
+                {status !== "Delivered" && <form onSubmit={event => void addNote(event, plan)}>
+                  <fieldset disabled={pending} className="grid gap-2">
+                    <label className="grid gap-1">New note
+                      <textarea required rows={2} name="note" maxLength={1200} className={inputStyle} placeholder="Operational details only. Omit IDs and patient information." />
+                    </label>
+                    <button type="submit" className="justify-self-start rounded border border-teal-600 px-3 py-2 text-teal-200">Add note</button>
+                  </fieldset>
+                </form>}
+              </section>
               {status==="Delivered" && <p className={received?.confirmed ? "text-teal-200" : "text-amber-200"}>
                 {received?.confirmed ? "Receipt confirmed" : received ? "Receipt requires review" : "Pending receipt confirmation"}
               </p>}
@@ -158,6 +203,9 @@ export default function IncidentDispatchPlanning({ incidentId, assignments, assi
                       <label className="grid gap-1">Pickup location<input name="origin" maxLength={300} required className={inputStyle} /></label>
                       <label className="grid gap-1">Delivery destination<input name="destination" maxLength={300} required className={inputStyle} /></label>
                       <label className="grid gap-1">Planned date<input name="date" type="date" required className={inputStyle} /></label>
+                      <label className="grid gap-1">Dispatch notes (optional)
+                        <textarea name="note" rows={3} maxLength={1200} className={inputStyle} placeholder="Handling instructions, pickup details or delivery requirements" />
+                      </label>
                       <button type="submit" className="w-fit rounded border border-teal-600 px-3 py-2 text-teal-200">
                         {pending ? "Saving…" : "Save dispatch plan"}
                       </button>
