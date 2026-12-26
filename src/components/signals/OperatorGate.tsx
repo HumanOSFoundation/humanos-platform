@@ -16,6 +16,8 @@ export function useOperator() {
 // Only a successful password submission in this document can unlock it.
 export default function OperatorGate({ children }: { children: ReactNode }) {
   const [operator, setOperator] = useState<Operator | null>(null);
+  const [es,setEs]=useState(false)
+  useEffect(()=>{setEs(localStorage.getItem("hos-locale")==="es")},[])
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -75,19 +77,19 @@ export default function OperatorGate({ children }: { children: ReactNode }) {
   return (
     <main className="grid min-h-screen place-items-center bg-[#071827] p-5 text-slate-50">
       <section className="w-full max-w-md rounded-2xl border border-[#315469] bg-[#0d2639] p-7">
-        <p className="font-semibold text-teal-200">HumanOS™</p>
-        <h1 className="mt-2 text-2xl font-semibold">Operations Center</h1>
-        <p className="mt-2 text-sm text-slate-300">Sign in with your HumanOS operator account.</p>
+        <p className="font-semibold text-teal-200">HumanOS™</p><button type="button" onClick={()=>{localStorage.setItem("hos-locale",es?"en":"es");setEs(!es)}}>{es?"English":"Español"}</button>
+        <h1 className="mt-2 text-2xl font-semibold">{es?"Centro de operaciones":"Operations Center"}</h1>
+        <p className="mt-2 text-sm text-slate-300">{es?"Ingresa con tu cuenta de operador de HumanOS.":"Sign in with your HumanOS operator account."}</p>
         <form method="post" onSubmit={signIn} className="mt-6 grid gap-4">
-          <label className="grid gap-1 text-sm">Email
+          <label className="grid gap-1 text-sm">{es?"Correo electrónico":"Email"}
             <input className="rounded-lg border border-[#315469] bg-[#071827] p-3" name="email" type="email" autoComplete="username" required />
           </label>
-          <label className="grid gap-1 text-sm">Password
+          <label className="grid gap-1 text-sm">{es?"Contraseña":"Password"}
             <input className="rounded-lg border border-[#315469] bg-[#071827] p-3" name="password" type="password" autoComplete="current-password" required />
           </label>
-          {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+          {error && <p role="alert" className="text-sm text-rose-300">{es?"No se pudo verificar el acceso. Revisa tus datos o inténtalo de nuevo.":error}</p>}
           <button type="submit" disabled={pending} className="rounded-lg bg-teal-300 p-3 font-semibold text-[#06202b] disabled:opacity-50">
-            {pending ? "Checking access…" : "Sign in"}
+            {es?(pending?"Verificando…":"Ingresar"):pending ? "Checking access…" : "Sign in"}
           </button>
         </form>
       </section>
