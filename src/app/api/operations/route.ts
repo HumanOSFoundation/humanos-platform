@@ -12,7 +12,7 @@ if(error||!data)return reject(403)
 const {query}=await req.json()
 if(typeof query!=='string'||!query.trim()||query.length>280)return reject(400)
 const dict=dictionary as Record<string,string[]>
-const ids=Array.from(new Set<string>(data.lines.map((x:{product:string})=>x.product))).filter(x=>Object.hasOwn(dict,x))
+const ids=Object.keys(dict).filter(x=>/^P[0-9]+-/.test(x)||data.lines.some((l:{product:string})=>l.product===x))
 if(!ids.length)return Response.json({ids:[]})
 const result=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},signal:AbortSignal.timeout(20000),body:JSON.stringify({
 model:process.env.OPENAI_PRIORITY_MODEL||'gpt-4.1-mini',store:false,max_output_tokens:900,
