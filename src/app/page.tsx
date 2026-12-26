@@ -52,7 +52,7 @@ const [view,idText]=route.split('-'),id=Number(idText)
 useEffect(()=>{if(view!=='record'||!id)return;let active=true
 const x=data?.sources.concat(data.archive).find(r=>r.id===id)
 if(!x)return
-void (async()=>{try{const r=await rpc('hos_operations_v3',{p:{action:'detail',id}});if(active)show(r.error?false:r.data)}catch{if(active)show(false)}})()
+void (async()=>{try{const r=await rpc('hos_operations_v3',{p:{action:'detail',id}});if(active)show(r.error||(r.data as {ref?:string})?.ref!==x.ref?false:r.data)}catch{if(active)show(false)}})()
 if(!data?.archive.includes(x))void (async()=>{const r=await db.rpc('humanos_signal_media',{p_references:[x.ref]});if(active)files(r.error?null:r.data?.filter(m=>m.reference===x.ref&&m.bucket===(x.kind==='NEED'?'need-evidence':'capability-evidence'))||[])})()
 return()=>{active=false}},[view,id,data?.rev])
 const open=(r:string,title:ReactNode)=><a href={'/#'+r} target="_blank" rel="noopener" className="pill">{title} ↗</a>
@@ -136,7 +136,7 @@ return <><section><h2>{x.ref} · {date(x.at_time)}</h2><p>{x.title||x.help_type}
 {old?<p>{t('Archivo histórico · Solo lectura','Historical archive · Read only')}</p>:<SignalMedia es={!en} db={db} files={media}/>}
 <details><summary>{t('Información original','Original submission')}</summary>{detail===false?<p>{t('No se pudo consultar','Unable to load')}</p>:detail?tree(detail):'…'}</details>
 {!old&&<>{(!x.items?.length||x.incomplete)&&<p role="alert">{t('Registro incompleto. Revisar la fuente antes de operar.','Incomplete record. Review source before processing.')}</p>}
-{n&&!cases.some(c=>c.source===id)&&!linked(x)&&form('create',{id},<p>{t('Comprueba si ya hay un caso para este evento. Vincula cada necesidad verificada al caso correspondiente.','Check for an existing case first. Link each verified item to the relevant case.')}</p>)}
+{n&&!cases.some(c=>c.source===id)&&!belongs(x).some(l=>l.case_id)&&!!x.items?.length&&form('create',{id},<p>{t('Comprueba si ya hay un caso para este evento. Vincula cada necesidad verificada al caso correspondiente.','Check for an existing case first. Link each verified item to the relevant case.')}</p>)}
 {cases.filter(c=>c.source===id).map(c=><div key={c.id}>{link('case-'+c.id,caseNo(c.id))}</div>)}
 {x.items?.map((it,pos)=>{const l=verified.find(v=>v.pos===pos)
 return <article key={pos}><h3>{pos+1} · {prod(it)} · {amount(it)}</h3><p>{name(it.category)} · {name(it.sub)} · {it.destinations?.join(', ')}</p>
@@ -177,16 +177,21 @@ return [{x:v.lat,y:v.lng,route:'record-'+x.id,label:(group.map(l=>caseNo(l.case_
 const map=<section><h2>{t('Ubicaciones reportadas','Reported locations')} · {pins.length} {open('map',t('Ampliar','Expand'))}</h2>{pins.length?<><MapView rows={pins}/><small>{t('Ámbar · Ubicación aproximada. Los puntos son los declarados por la fuente.','Amber · Approximate location. Points come from reported locations.')}</small>{pins.map((p,i)=><span key={i}>{link(p.route,p.label)}</span>)}</>:<p>{t('Sin coordenadas disponibles','No coordinates available')}</p>}</section>
 async function assistant(){
 const products=Array.from(new Set(lines.map(l=>l.product).filter(p=>Object.hasOwn(words,p))))
-if(!products.length){tell(t('Sin productos de catálogo verificados.','No verified catalog products.'));return}
+const matches=(ids:string[])=>ids.filter(x=>products.includes(x))
 tell(t('Analizando…','Analyzing…'));setAI(undefined)
 try{
 const {data}=await db.auth.getSession();if(!data.session)throw Error()
 const res=await fetch('/api/operations',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({query,products})})
 if(!res.ok)throw Error()
 const result=await res.json()
-if(!Array.isArray(result.ids)||!result.ids.every((x:string)=>products.includes(x)))throw Error()
-setAI(result.ids);tell(result.ids.length?t('Filtro sugerido por IA. Verifica el producto antes de asignar.','AI suggested filter. Verify the product before allocating.'):t('La IA no identificó el producto.','AI could not identify the product.'))
-}catch{tell(t('IA no disponible. Usa la comparación por código y unidad.','AI unavailable. Compare by code and unit.'))}}
+if(!Array.isArray(result.ids)||!result.ids.every((x:string)=>Object.hasOwn(words,x)))throw Error()
+setAI(matches(result.ids));tell(result.ids.length&&!matches(result.ids).length?t('IA · Sin registros verificados para ','AI · No verified records for ')+result.ids.map(name).join(', '):result.ids.length?t('Filtro sugerido por IA. Verifica el producto antes de asignar.','AI suggested filter. Verify the product before allocating.'):t('La IA no identificó el producto.','AI could not identify the product.'))
+ }catch{
+const normalize=(s:string)=>clean(s).replace(/[^a-z0-9 ]/g,' ').split(/ +/).filter(x=>x.length>=3).map(x=>x.replace(/s$/,''))
+const terms=normalize(query)
+const ids=products.filter(x=>words[x].some(label=>normalize(label).some(w=>w.length>=3&&terms.includes(w)&&!['para','con','for','and','the'].includes(w))))
+setAI(ids);tell(t('IA remota no disponible. Búsqueda local por palabras del catálogo. ','Remote AI unavailable. Local catalog keyword search. ')+(ids.map(name).join(', ')||t('Sin coincidencias','No matches')))
+}}
 function compare(){
 const stock=new Map(goods.filter(available).map(o=>[o.id,o.available]))
 return <section><h2>{t('Asistente de coincidencias','Matching assistant')}</h2><p>{t('Solo productos verificados. La IA interpreta el producto. Las cantidades se calculan con los saldos de Supabase.','Verified products only. AI identifies the product. Quantities are calculated from Supabase balances.')}</p>
