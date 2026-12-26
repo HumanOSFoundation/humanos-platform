@@ -1,33 +1,229 @@
-"use client";
+"use client"
+import {useState,useEffect,useRef,type FormEvent,type ReactNode} from 'react'
+import {useOperator} from '@/components/signals/OperatorGate'
+import SignalMedia from '@/components/signals/SignalMedia'
+import type {SignalMediaFile} from '@/lib/humanitarian-signals'
+import catalog from './ops-catalog.json'
+import './ops.css'
+type Values=Record<string,string>
+type Item={category?:string;sub?:string;product?:string;unit?:string;area?:string;range?:number[];declared?:number;estimate?:string;shared?:boolean;destinations?:string[]}
+type Source={id:number;ref:string;at_time:string;kind:string;title?:string;urgency?:string;country?:string;place?:string;city?:string;region?:string;offer_country?:string;help_type?:string;legacy?:string;event_code?:string;event_label?:string;locations?:{id:string;city?:string;region?:string;country?:string;municipality?:string;urgency?:string;gps?:{lat:number;lng:number};approximate?:{lat:number;lng:number}}[];items?:Item[];incomplete?:boolean}
+type Case={id:number;source:number;closed:boolean}
+type Line={id:number;intake:number;pos:number;kind:string;product:string;unit:string;qty:number;available:number;received:number;location:string;case_id?:number;expires?:string}
+type Move={id:number;demand:number;supply:number;stage:string;qty:number;leg:number;origin:string;destination?:string;extra:number;depot?:string;final_stop?:boolean}
+type Log={id:number;actor:string;recorded:string;action:string;details:Values;case_id?:number;line_id?:number;intake?:number;move_id?:number}
+type Board={at:string;rev:number;sources:Source[];archive:Source[];cases:Case[];lines:Line[];moves:Move[];audit:Log[]}
+type Args={id?:number;caseId?:number;line?:number;move?:number;pos?:number}
+type Rpc=(name:string,args:{p:unknown})=>Promise<{data:unknown;error:{message:string}|null}>
+const words=catalog as Record<string,string[]>
+const caseNo=(id:number)=>'HOS-CAS-'+String(id).padStart(6,'0')
+const clean=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 
-import Link from "next/link";
-import { useState } from "react";
-import HumanitarianSignals from "@/components/signals/HumanitarianSignals";
+const labels:Record<string,string[]>={
+create:['Verificar emergencia y crear caso','Verify emergency and open case'],verify:['Verificar línea','Verify item'],link:['Vincular al caso','Link to case'],assign:['Asignar','Allocate'],edit:['Modificar o anular','Edit or cancel'],cancel:['Anulado','Cancelled'],plan:['Planificar transporte','Plan transport'],send:['Confirmar salida','Confirm departure'],travel:['En tránsito · Entrega pendiente','In transit · Delivery pending'],track:['Registrar seguimiento','Record update'],deliver:['Verificar entrega','Verify delivery'],receive:['Confirmar recepción','Confirm receipt'],issue:['Incidencia pendiente','Unresolved issue'],done:['Recibido','Received'],deposit:['Confirmar ingreso en almacén','Confirm warehouse receipt'],note:['Notas','Notes'],close:['Cerrar caso','Close case'],qty:['Cantidad','Quantity'],product:['Producto o servicio','Product or service'],unit:['Unidad','Unit'],location:['Ubicación','Location'],stop:['Tipo de destino','Destination type'],destination:['Destino','Destination'],driver:['Conductor','Driver'],carrier:['Transportista','Carrier'],phone:['Teléfono','Phone'],vehicle:['Vehículo y placa','Vehicle and plate'],departure:['Salida prevista','Planned departure'],eta:['Llegada estimada','Estimated arrival'],collector:['Recogido por','Collected by'],released:['Entregado por','Released by'],receiver:['Recibido por','Received by'],extra:['Retiro adicional para HumanOS','Extra pickup for HumanOS'],warehouse:['Almacén y ubicación','Warehouse and location'],condition:['Condición','Condition'],intermediate:['Punto intermedio','Intermediate stop'],final:['Destino final','Final destination'],ok:['Conforme','Accepted'],exception:['Justificación de la sustitución','Substitution reason'],before:['Cantidad anterior','Previous quantity'],leg:['Tramo','Leg'],caseId:['Caso HumanOS','HumanOS case'],offer:['Recurso','Resource'],waybill:['Guía','Waybill'],city:['Ciudad','City'],country:['País','Country'],contacts:['Contactos','Contacts'],items:['Artículos','Items'],locations:['Ubicaciones','Locations'],summary:['Resumen','Summary'],email:['Correo','Email'],firstName:['Nombre','First name'],lastName:['Apellido','Last name'],category:['Categoría','Category'],sub:['Subcategoría','Subcategory'],range:['Intervalo','Range'],urgency:['Urgencia','Urgency'],people:['Personas','People'],availability:['Disponibilidad','Availability'],provider:['Proveedor','Provider'],organization:['Organización','Organization']}
+function MapView({rows}:{rows:{x:number;y:number;label:string;route:string;approx:boolean}[]}){
+const ref=useRef<HTMLDivElement>(null)
+useEffect(()=>{let off=false,map:import('leaflet').Map|undefined
+import('leaflet').then(L=>{if(off||!ref.current)return;map=L.map(ref.current,{scrollWheelZoom:false}).setView([15,0],2)
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:18}).addTo(map)
+const bounds=L.latLngBounds([])
+for(const r of rows){bounds.extend([r.x,r.y]);const el=document.createElement('a');el.textContent=r.label;el.href='/#'+r.route;el.target='_blank';el.rel='noopener';L.circleMarker([r.x,r.y],{color:r.approx?'#a15800':'#006f6f',fillOpacity:.7}).bindPopup(el).addTo(map)}
+if(rows.length)map.fitBounds(bounds,{maxZoom:11,padding:[25,25]})
+});return()=>{off=true;map?.remove()}},[JSON.stringify(rows)])
+return <div ref={ref} className="opsmap"/>}
+export default function Home(){
+const {db,userId}=useOperator(),rpc=db.rpc.bind(db) as unknown as Rpc
+const [en,language]=useState(false),[route,setRoute]=useState('home'),[data,setData]=useState<Board>(),[error,fail]=useState(''),[busy,wait]=useState(false),[notice,notify]=useState(''),[sync,setSync]=useState(false),[filters,filter]=useState<Values>({}),[detail,show]=useState<unknown>(),[media,files]=useState<SignalMediaFile[]|null>(),[query,ask]=useState(''),[ai,setAI]=useState<string[]>(),[aiStatus,tell]=useState(''),[choice,pick]=useState<Values>({})
+const sending=useRef(false),seq=useRef(0),channel=useRef<BroadcastChannel|null>(null)
+const t=(es:string,eng:string)=>en?eng:es
+const lab=(id?:string)=>id&&Object.hasOwn(labels,id)?labels[id][+en]:id||'—'
+const name=(id?:string)=>id&&Object.hasOwn(words,id)?words[id][+en]+' · '+id:lab(id)
+const date=(s:string)=>new Date(s).toLocaleString(en?'en-US':'es-VE',{timeZone:'UTC'})+' UTC'
+async function reload(){const v=++seq.current;try{const res=await rpc('hos_operations_v3',{p:{action:'read'}});if(res.error)throw Error();if(v===seq.current){setData(res.data as Board);fail('');notify('');setAI(undefined);tell('')}}catch{if(v===seq.current)fail('READ')}}
+useEffect(()=>{const nav=()=>{setRoute(location.hash.slice(1)||'home');show(undefined);files(undefined);filter({});pick({});setAI(undefined);tell('');window.scrollTo(0,0)}
+nav();language(localStorage.getItem('hos-locale')!=='es');void reload()
+const refresh=()=>{if(!sending.current){if(!document.querySelector('.ops form[data-dirty]'))void reload()}}
+if('BroadcastChannel' in window){channel.current=new BroadcastChannel('hos-live');channel.current.onmessage=()=>{if(document.querySelector('.ops form[data-dirty]'))notify('stale');else refresh()}}
+const timer=setInterval(()=>{if(!document.hidden)refresh()},60000)
+window.addEventListener('hashchange',nav);window.addEventListener('online',refresh)
+return()=>{channel.current?.close();clearInterval(timer);window.removeEventListener('hashchange',nav);window.removeEventListener('online',refresh)}
+},[])
+const [view,idText]=route.split('-'),id=Number(idText)
+useEffect(()=>{if(view!=='record'||!id)return;let active=true
+const x=data?.sources.concat(data.archive).find(r=>r.id===id)
+if(!x)return
+void (async()=>{try{const r=await rpc('hos_operations_v3',{p:{action:'detail',id}});if(active)show(r.error||(r.data as {ref?:string})?.ref!==x.ref?false:r.data)}catch{if(active)show(false)}})()
+if(!data?.archive.includes(x))void (async()=>{const r=await db.rpc('humanos_signal_media',{p_references:[x.ref]});if(active)files(r.error?null:r.data?.filter(m=>m.reference===x.ref&&m.bucket===(x.kind==='NEED'?'need-evidence':'capability-evidence'))||[])})()
+return()=>{active=false}},[view,id,data?.rev])
+const open=(r:string,title:ReactNode)=><a href={'/#'+r} target="_blank" rel="noopener" className="pill">{title} ↗</a>
+const link=(r:string,title:ReactNode)=><a href={'#'+r} className="pill">{title} →</a>
+const head=<header><a href="#home"><strong>Human<span>OS</span></strong>　{t('Centro de operaciones','Operations Center')}</a><small>{data&&date(data.at)}</small><button onClick={()=>{localStorage.setItem('hos-locale',en?'es':'en');language(!en)}}>{en?'Español':'English'}</button><button onClick={()=>void reload()}>{t('Actualizar','Refresh')}</button><button onClick={async()=>{await db.auth.signOut({scope:'local'});location.reload()}}>{t('Salir','Sign out')}</button></header>
+if(!data)return <main className="ops">{head}<p>{error?t('No se pudieron verificar los datos. Vuelve a intentar.','Could not verify data. Retry.'):t('Consultando Supabase…','Reading Supabase…')}</p></main>
+const board=data,{sources,lines,cases,moves,audit,archive}=board
+const src=(i:number)=>sources.find(x=>x.id===i),line=(i:number)=>lines.find(x=>x.id===i),cs=(i?:number)=>cases.find(c=>c.id===i)
+const belongs=(x:Source)=>lines.filter(l=>l.intake===x.id&&l.kind!=='STOCK')
+const needs=sources.filter(x=>x.kind==='NEED'),sup=sources.filter(x=>x.kind==='CAPABILITY'),goods=lines.filter(l=>l.kind!=='NEED')
+const linked=(x:Source)=>x.items?.length&&belongs(x).filter(l=>l.case_id).length===x.items.length
+const loc=(x:Source)=>x.locations?.map(l=>[l.city,l.municipality,l.region,l.country].filter(Boolean).join(' · ')).join(' / ')||[x.place,x.city,x.region,x.country||x.offer_country].filter(Boolean).join(' · ')||t('Ubicación pendiente','Location pending')
+const prod=(i:Item)=>name(i.product||i.sub||i.category||i.area)
+const amount=(i:Item)=>[i.declared??i.range?.join('–')??i.estimate??t('Por confirmar','Unconfirmed'),i.unit&&name(i.unit)].filter(Boolean).join(' ')
+const rr=(x:Source)=>link('record-'+x.id,x.ref)
+const row=(x:Source)=><div className="oprow" key={x.id}><div>{rr(x)} <small>{date(x.at_time)}</small><h3>{x.title||x.help_type||name(x.event_code)}</h3><small>{loc(x)} · {x.urgency}</small></div><div>{x.items?.length?x.items.map((i,j)=><p key={j}>{prod(i)} · {amount(i)}</p>):t('Revisión manual','Manual review')}</div></div>
+const available=(l:Line)=>l.available>0&&(!l.expires||l.expires>=board.at.slice(0,10))
+const needLines=lines.filter(l=>l.kind==='NEED'&&l.case_id&&!cs(l.case_id)?.closed)
+const menus:[string,string,number][]=[['cases',t('Casos activos','Active cases'),cases.filter(c=>!c.closed).length],['emergencies',t('Avisos por agrupar','Reports to group'),needs.filter(x=>!linked(x)&&!cases.some(c=>c.source===x.id)).length],['needs',t('Necesidades sin caso','Unlinked requests'),needs.filter(x=>!linked(x)).length],['offers',t('Ofertas','Offers'),sup.length],['linked',t('Necesidades con caso','Linked requests'),new Set(needLines.map(l=>l.intake)).size],['assigned',t('Ofertas con caso','Linked offers'),new Set(moves.filter(m=>m.stage!=='cancel'&&!cs(line(m.demand)?.case_id)?.closed).map(m=>line(m.supply)?.intake)).size],['stock',t('Inventario interno','Internal inventory'),goods.filter(x=>x.kind==='STOCK').length],['closed',t('Casos cerrados','Closed cases'),cases.filter(c=>c.closed).length],['archive',t('Archivo','Archive'),archive.length]]
 
-export default function Home() {
-  const [prioritiesTarget, setPrioritiesTarget] = useState<HTMLDivElement | null>(null);
-
-  return (
-    <main className="min-h-screen bg-[#071827] text-slate-50">
-      <header className="border-b border-[#203446] bg-[#0a1d2e]">
-        <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-4 px-5 py-4 lg:px-8">
-          <Link href="/" className="text-2xl font-semibold text-teal-300">HumanOS™</Link>
-          <nav aria-label="Operations" className="flex flex-wrap gap-2 text-sm">
-            <Link href="/" aria-current="page" className="rounded-lg bg-[#12364b] px-4 py-2 text-teal-200">Operations Center</Link>
-            <Link href="/signals" className="rounded-lg px-4 py-2 text-slate-300 hover:bg-[#12364b]">Humanitarian Signals</Link>
-            <Link href="/resources" className="rounded-lg px-4 py-2 text-slate-300 hover:bg-[#12364b]">Resources</Link>
-          </nav>
-        </div>
-      </header>
-      <div className="mx-auto max-w-screen-2xl px-5 py-6 lg:px-8">
-        <h1 className="text-3xl font-semibold">Operations Center</h1>
-        <div className="mt-2 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
-          <HumanitarianSignals prioritiesTarget={prioritiesTarget} />
-          <aside className="mt-[18px] rounded-xl border border-[#203b50] bg-[#081b2b] p-4">
-            <div ref={setPrioritiesTarget} />
-          </aside>
-        </div>
-      </div>
-    </main>
-  );
+const title=menus.find(m=>m[0]===view)?.[1]
+function panel(k:string,arr:Source[]){
+const prefix=sync&&['needs','offers'].includes(k)?'pair':k
+const controls=(['product','location','date','search']).map(field=>{const key=field==='date'||field==='search'?k+field:prefix+field
+return <label key={key}>{{product:lab('product'),location:lab('location'),date:t('Fecha UTC','UTC date'),search:t('Buscar','Search')}[field]}<input type={field==='date'?'date':'search'} value={filters[key]||''} onChange={e=>filter({...filters,[key]:e.target.value})}/></label>})
+const list=arr.filter(x=>clean(x.items?.map(prod).join(' ')||x.help_type||x.title||'').includes(clean(filters[prefix+'product']||''))&&clean(loc(x)).includes(clean(filters[prefix+'location']||''))&&x.at_time.startsWith(filters[k+'date']||'')&&clean([x.ref,x.title,x.legacy,x.urgency,x.help_type,x.event_code,x.locations?.map(l=>l.urgency).join(' '),x.items?.map(amount).join(' ')].join(' ')).includes(clean(filters[k+'search']||'')))
+return <section><h2>{menus.find(m=>m[0]===k)?.[1]} · {list.length}</h2><div className="grid4">{controls}</div><div className="scroll">{list.map(row)}{!list.length&&<p>{t('Sin registros','No records')}</p>}</div></section>}
+async function submit(e:FormEvent<HTMLFormElement>,action:string,args:Args){
+e.preventDefault();if(sending.current||error==='READ'||notice)return
+const f=e.currentTarget,fields=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,String(v).trim()]))
+if(fields.caseId)args.caseId=Number(fields.caseId)
+if(fields.line)args.line=Number(fields.line)
+if(fields.offer)Object.assign(args,{offer:Number(fields.offer)})
+for(const key of ['departure','eta'])if(fields[key])fields[key]=new Date(fields[key]).toISOString()
+sending.current=true;wait(true);++seq.current;fail('')
+try{
+const uploads=Array.from(f.querySelector<HTMLInputElement>('input[type=file]')?.files||[])
+if(uploads.length>10||uploads.some(x=>!x.size||x.size>52428800)){fail('FILE');return}
+for(const [i,file] of uploads.entries()){
+const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/heic':'heic','video/mp4':'mp4','video/quicktime':'mov','application/pdf':'pdf'} as Values)[file.type]
+if(!ext){fail('FILE');return}
+const path=userId+'/'+crypto.randomUUID()+'.'+ext
+const upload=await db.storage.from('hos-ops-evidence').upload(path,file,{upsert:false})
+if(upload.error){fail('FILE');return}
+fields['proof'+i]=path
 }
+const r=await rpc('hos_operations_v3',{p:{...args,action,fields,rev:board.rev,token:crypto.randomUUID()}})
+if(r.error){fail(r.error.message.includes('STALE')?'STALE':'INVALID');return}
+setData(r.data as Board);setAI(undefined);tell('');channel.current?.postMessage('updated');location.hash='home'
+}catch{fail('READ')}finally{wait(false);sending.current=false}
+}
+const input=(key:string,value:string|number='',type='text',required=true,locked=false)=><label>{lab(key)}{!required?' *':''}<input name={key} type={type} readOnly={locked} defaultValue={value} required={required} min={type==='number'?0:undefined} step={type==='number'?0.001:undefined} maxLength={200}/></label>
+const select=(key:string,opts:string[])=><label>{lab(key)}<select required name={key}><option value="">{t('Seleccionar','Select')}</option>{opts.map(a=><option key={a} value={a}>{lab(a)}</option>)}</select></label>
+async function download(path:string){
+const {data,error}=await db.storage.from('hos-ops-evidence').download(path)
+if(error||!data){fail('READ');return}
+const url=URL.createObjectURL(data),a=document.createElement('a');a.href=url;a.download=path.split('/').pop()||'file';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+function form(action:string,args:Args,children?:ReactNode){
+return <details className="action"><summary>{lab(action)}</summary><form onInput={e=>e.currentTarget.dataset.dirty='1'} onSubmit={e=>void submit(e,action,args)}>{children}<label>{lab('note')}<textarea name="note" required maxLength={1500}/></label><small>{t('* Opcional · No incluyas documentos de identidad ni datos médicos.','* Optional · Do not enter identity documents or patient data.')}</small><label>{t('Evidencia opcional · Fotos, videos o PDF','Optional evidence · Photos, videos or PDFs')}<input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,video/mp4,video/quicktime,application/pdf"/></label><label><input type="checkbox" required/> {t('Comprobé la información y autorizo este registro','I checked the information and confirm this entry')}</label><button className="go" disabled={busy||!!notice||error==='READ'}>{lab(action)}</button></form></details>}
+const summary=(l:Line)=>'L'+l.id+' · '+name(l.product)+' · '+l.qty+' '+name(l.unit)+' · '+l.location+' · '+t('Saldo','Balance')+' '+l.available
+const caseSelect=(req=true)=><label>{lab('caseId')}<select required={req} name="caseId"><option value="">{req?t('Selecciona un caso','Select a case'):t('Verificar sin vincular','Verify without linking')}</option>{cases.filter(c=>!c.closed).map(c=><option key={c.id} value={c.id}>{caseNo(c.id)} · {src(c.source)?.title} · {src(c.source)?.ref}</option>)}</select></label>
+function log(entries:Log[]){return <section><h2>{t('Trazabilidad','Timeline')}</h2>{entries.map(x=><details key={x.id}><summary>{date(x.recorded)} · {lab(x.action)} · {x.actor}</summary>{Object.entries(x.details).map(([k,v])=>k.startsWith('proof')?<button key={k} onClick={()=>void download(v)}>{t('Descargar evidencia','Download evidence')} {Number(k.slice(5))+1}</button>:<p key={k}>{lab(k)} · {String(v)}</p>)}</details>)}</section>}
+function tree(v:unknown):ReactNode{
+if(v==null||v==='')return '—'
+if(typeof v==='boolean')return v?t('Sí','Yes'):t('No','No')
+if(typeof v!=='object')return String(v)
+return <dl>{Object.entries(v).filter(([k])=>!/(token|secret|password|client_hash)/i.test(k)).map(([k,val])=><div key={k}><dt>{/^\d+$/.test(k)?Number(k)+1:lab(k)}</dt><dd>{tree(val)}</dd></div>)}</dl>}
+function linePanel(l:Line){
+const n=l.kind==='NEED',c=cs(l.case_id),items=moves.filter(m=>m.demand===l.id||m.supply===l.id)
+const selected=goods.find(o=>o.id===Number(choice['L'+l.id]))
+const options=goods.filter(o=>available(o)&&o.unit===l.unit).sort((a,b)=>Number(b.product===l.product)-Number(a.product===l.product))
+return <article key={l.id}><h3>{summary(l)}</h3><p>{src(l.intake)?.ref} · {t('Recibido','Received')} {l.received} {l.expires&&' · '+l.expires}</p>
+{c?link('case-'+c.id,caseNo(c.id)):n?form('link',{line:l.id},caseSelect()):null}
+{items.map(moveRow)}
+{n&&c&&!c.closed&&available(l)&&form('assign',{line:l.id},<><label>{lab('offer')}<select required name="offer" value={choice['L'+l.id]||''} onChange={e=>pick({...choice,['L'+l.id]:e.target.value})}><option value="">{t('Selecciona una oferta','Select an offer')}</option>{options.map(o=><option key={o.id} value={o.id}>{o.kind==='STOCK'?'INV · ':''}{src(o.intake)?.ref} · {summary(o)}</option>)}</select></label>{selected&&<><p>{t('Máximo','Maximum')} {Math.min(selected.available,l.available)} · {open('record-'+selected.intake,t('Consultar origen','View source'))}</p>{selected.product!==l.product&&input('exception')}</>}{input('qty','','number')}</>)}
+</article>}
+function recordView(x:Source){
+const old=archive.includes(x),n=x.kind==='NEED',verified=belongs(x)
+return <><section><h2>{x.ref} · {date(x.at_time)}</h2><p>{x.title||x.help_type} · {loc(x)} {x.legacy}</p>
+{old?<p>{t('Archivo histórico · Solo lectura','Historical archive · Read only')}</p>:<SignalMedia es={!en} db={db} files={media}/>}
+<details><summary>{t('Información original','Original submission')}</summary>{detail===false?<p>{t('No se pudo consultar','Unable to load')}</p>:detail?tree(detail):'…'}</details>
+{!old&&<>{(!x.items?.length||x.incomplete)&&<p role="alert">{t('Registro incompleto. Revisar la fuente antes de operar.','Incomplete record. Review source before processing.')}</p>}
+{n&&!cases.some(c=>c.source===id)&&!belongs(x).some(l=>l.case_id)&&!!x.items?.length&&form('create',{id},<p>{t('Comprueba si ya hay un caso para este evento. Vincula cada necesidad verificada al caso correspondiente.','Check for an existing case first. Link each verified item to the relevant case.')}</p>)}
+{cases.filter(c=>c.source===id).map(c=><div key={c.id}>{link('case-'+c.id,caseNo(c.id))}</div>)}
+{x.items?.map((it,pos)=>{const l=verified.find(v=>v.pos===pos)
+return <article key={pos}><h3>{pos+1} · {prod(it)} · {amount(it)}</h3><p>{name(it.category)} · {name(it.sub)} · {it.destinations?.join(', ')}</p>
+{l?linePanel(l):it.shared||x.incomplete?<p>{t('Revisión manual requerida','Manual review required')}</p>:form('verify',{id,pos},<><p>{t('Confirma cantidad y unidad con la fuente. Un intervalo no equivale a una cantidad exacta.','Confirm quantity and unit with the source. A range is not an exact count.')}</p>{input('product',it.product==='other'?'':it.product,'text',true,!!it.product&&it.product!=='other')}{input('unit',it.unit==='other'?'':it.unit,'text',true,!!it.unit&&it.unit!=='other')}{input('qty',it.declared??'','number')}{input('location')}{n&&caseSelect(false)}</>)}</article>})}
+{form('note',{id})}</>}</section>{!old&&log(audit.filter(a=>a.intake===id||verified.some(l=>a.line_id===l.id||moves.some(m=>m.id===a.move_id&&m.supply===l.id))))}</>}
+function moveRow(m:Move){return <div key={m.id} className="oprow">{link('move-'+m.id,'D'+m.id+' · '+lab(m.stage))}<small>{m.qty} · {name(line(m.demand)?.unit)} · {lab('leg')} {m.leg} · {m.origin} → {m.destination||'—'}</small></div>}
+const deposit=(m:Move)=>m.extra>0&&!m.depot&&form('deposit',{move:m.id},<>{input('qty',m.extra,'number',true,true)}{input('warehouse')}{input('receiver')}</>)
+function moveView(m:Move){
+const n=line(m.demand),o=line(m.supply)
+if(!o||!n)return <p>{t('Falta la referencia.','Missing reference.')}</p>
+const times=audit.filter(a=>a.move_id===id),plan=times.find(a=>a.action==='plan')
+return <><section><h2>D{m.id} · {lab(m.stage)} · {lab('leg')} {m.leg}</h2>{link('case-'+n.case_id,caseNo(n.case_id!))}
+<div className="pair">{[o,n].map(l=><article key={l.id}>{open('record-'+l.intake,(l===o?t('Oferta','Offer'):t('Necesidad','Request'))+' · '+src(l.intake)?.ref)}<p>{summary(l)}</p></article>)}</div>
+<p>{m.qty} {name(n.unit)} · {m.origin} → {m.destination||'—'}</p>
+{plan&&m.stage!=='plan'&&tree(plan.details)}
+{m.stage==='travel'&&tree(times.find(a=>a.action==='send')?.details)}
+{m.stage==='plan'&&m.leg===1&&form('edit',{move:id},<><p>{t('Cero anula la reserva.','Zero cancels the reservation.')}</p>{input('qty',m.qty,'number')}</>)}
+{m.stage==='plan'&&form('plan',{move:id},<>{select('stop',['intermediate','final'])}{input('destination')}{input('carrier')}{input('driver')}{input('phone')}{input('vehicle')}{input('waybill','','text',false)}{input('departure','','datetime-local')}{input('eta','','datetime-local')}</>)}
+{m.stage==='send'&&form('send',{move:id},<>{input('qty',m.qty,'number',true,true)}{input('released')}{input('collector')}{m.leg===1&&o.kind!=='STOCK'&&o.available>0&&<><p>{t('Excedente disponible','Extra available')} {o.available}</p>{input('extra',0,'number')}{input('warehouse','','text',false)}</>}</>)}
+{m.stage==='travel'&&<>{form('track',{move:id},input('location'))}{form('deliver',{move:id},<><p>{lab(m.final_stop?'final':'intermediate')}</p>{input('receiver')}{input('qty','','number')}</>)}</>}
+{['receive','issue'].includes(m.stage)&&form('receive',{move:id},<>{input('receiver')}{input('qty','','number')}{select('condition',['ok','issue'])}</>)}
+{deposit(m)}</section>{log(times)}</>}
+
+function caseView(c:Case){
+const group=lines.filter(l=>l.case_id===c.id)
+return <><section><h2>{caseNo(c.id)} · {src(c.source)?.title} · {c.closed?t('Cerrado','Closed'):t('Activo','Active')}</h2>{link('record-'+c.source,t('Emergencia','Emergency'))}
+<p>{t('Líneas con faltantes','Items awaiting allocation')} · {group.filter(l=>l.available>0).length}　{t('Completadas','Completed')} · {group.filter(l=>l.received===l.qty).length}</p>
+{group.map(linePanel)}
+{!c.closed&&<>{link('needs',t('Vincular necesidades','Link requests'))}{form('note',{caseId:id})}{!!group.length&&group.every(l=>l.received===l.qty)&&form('close',{caseId:id})}</>}</section>{log(audit.filter(a=>a.case_id===id||a.intake===c.source||group.some(l=>l.intake===a.intake)))}</>}
+const pending=needs.filter(x=>!linked(x)),active=cases.filter(c=>!c.closed)
+const pins=needs.flatMap(x=>(x.locations||[]).flatMap(loc=>{
+const v=loc.gps||loc.approximate
+if(!v||!Number.isFinite(v.lat)||!Number.isFinite(v.lng)||Math.abs(v.lat)>90||Math.abs(v.lng)>180)return []
+const group=belongs(x).filter(l=>l.case_id&&!cs(l.case_id)?.closed&&(!x.items?.[l.pos]?.destinations?.length||x.items[l.pos].destinations?.includes(loc.id)))
+if(!group.length&&linked(x))return []
+return [{x:v.lat,y:v.lng,route:'record-'+x.id,label:(group.map(l=>caseNo(l.case_id!)).join(' ')||'')+' '+x.ref+' · '+(loc.city||'')+' · '+(loc.gps?'GPS':t('Aprox.','Approx.')),approx:!loc.gps}]
+}))
+const map=<section><h2>{t('Ubicaciones reportadas','Reported locations')} · {pins.length} {open('map',t('Ampliar','Expand'))}</h2>{pins.length?<><MapView rows={pins}/><small>{t('Ámbar · Ubicación aproximada. Los puntos son los declarados por la fuente.','Amber · Approximate location. Points come from reported locations.')}</small>{pins.map((p,i)=><span key={i}>{link(p.route,p.label)}</span>)}</>:<p>{t('Sin coordenadas disponibles','No coordinates available')}</p>}</section>
+async function assistant(){
+const products=Array.from(new Set(lines.map(l=>l.product).filter(p=>Object.hasOwn(words,p))))
+const matches=(ids:string[])=>ids.filter(x=>products.includes(x))
+tell(t('Analizando…','Analyzing…'));setAI(undefined)
+try{
+const {data}=await db.auth.getSession();if(!data.session)throw Error()
+const res=await fetch('/api/operations',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({query,products})})
+if(!res.ok)throw Error()
+const result=await res.json()
+if(!Array.isArray(result.ids)||!result.ids.every((x:string)=>Object.hasOwn(words,x)))throw Error()
+setAI(matches(result.ids));tell(result.ids.length&&!matches(result.ids).length?t('IA · Sin registros verificados para ','AI · No verified records for ')+result.ids.map(name).join(', '):result.ids.length?t('Filtro sugerido por IA. Verifica el producto antes de asignar.','AI suggested filter. Verify the product before allocating.'):t('La IA no identificó el producto.','AI could not identify the product.'))
+ }catch{
+const normalize=(s:string)=>clean(s).replace(/[^a-z0-9 ]/g,' ').split(/ +/).filter(x=>x.length>=3).map(x=>x.replace(/s$/,''))
+const terms=normalize(query)
+const ids=products.filter(x=>words[x].some(label=>normalize(label).some(w=>w.length>=3&&terms.includes(w)&&!['para','con','for','and','the'].includes(w))))
+setAI(ids);tell(t('IA remota no disponible. Búsqueda local por palabras del catálogo. ','Remote AI unavailable. Local catalog keyword search. ')+(ids.map(name).join(', ')||t('Sin coincidencias','No matches')))
+}}
+function compare(){
+const stock=new Map(goods.filter(available).map(o=>[o.id,o.available]))
+return <section><h2>{t('Asistente de coincidencias','Matching assistant')}</h2><p>{t('Solo productos verificados. La IA interpreta el producto. Las cantidades se calculan con los saldos de Supabase.','Verified products only. AI identifies the product. Quantities are calculated from Supabase balances.')}</p>
+<label>{t('Consulta sin datos personales','Query without personal information')}<input value={query} maxLength={280} placeholder={t('Busca ofertas para las necesidades de arroz','Match rice requests to offers')} onChange={e=>{ask(e.target.value);setAI(undefined);tell('')}}/></label><button onClick={assistant} disabled={!query.trim()}>{t('Consultar IA','Ask AI')}</button><button onClick={()=>{setAI(undefined);tell('')}}>{t('Comparar todos','Compare all')}</button><p role="status">{aiStatus}</p>
+{needLines.filter(n=>available(n)&&(!ai||ai.includes(n.product))).sort((a,b)=>a.id-b.id).map(n=>{
+let gap=n.available
+const matches=goods.filter(o=>o.product===n.product&&o.unit===n.unit&&available(o)).map(o=>{
+const balance=stock.get(o.id)||0,take=Math.min(balance,gap);if(!take)return null;gap=Number((gap-take).toFixed(3));stock.set(o.id,Number((balance-take).toFixed(3)))
+return <p key={o.id}>{link('record-'+o.intake,src(o.intake)!.ref+' · L'+o.id)} · {take} {name(o.unit)} · {o.location}</p>})
+return <article key={n.id}>{link('case-'+n.case_id,caseNo(n.case_id!))} {summary(n)}{matches}<small>{t('Faltante tras la propuesta','Remaining after proposal')} · {gap}</small></article>})}
+{!needLines.length&&<p>{t('Sin necesidades vinculadas a casos activos','No requests linked to active cases')}</p>}</section>}
+const tabs=<nav>{menus.map(([k,label,count])=><a key={k} href={'/#'+k} target="_blank" rel="noopener">{label} ↗<strong>{count}</strong></a>)}</nav>
+const caseList=(list:Case[])=>list.map(c=><article key={c.id}>{link('case-'+c.id,caseNo(c.id))} {src(c.source)?.title} · {src(c.source)?.ref}<p>{lines.filter(l=>l.case_id===c.id&&l.available>0).length} {t('líneas por asignar','items awaiting allocation')}</p></article>)
+function screen():ReactNode{
+switch(view){
+case 'home':return <>{tabs}<section>{open('compare',t('Comparar recursos · IA','Match resources · AI'))} {open('jobs',t('Despachos','Dispatches'))} {moves.filter(m=>m.stage==='travel').length} {t('en tránsito','in transit')} · {moves.filter(m=>m.extra>0&&!m.depot).length} {t('ingresos pendientes','pending deposits')}</section>{map}<label><input type="checkbox" checked={sync} onChange={()=>{filter({});setSync(!sync)}}/>{t('Vincular filtros de producto y ubicación','Link product and location filters')}</label><div className="pair">{panel('needs',pending)}{panel('offers',sup)}</div></>
+case 'map':return map
+case 'compare':return compare()
+case 'jobs':return <section>{moves.map(moveRow)}</section>
+case 'cases':case 'closed':return <section>{caseList(view==='cases'?active:cases.filter(c=>c.closed))}</section>
+case 'needs':return panel(view,pending)
+case 'emergencies':return panel(view,pending.filter(x=>!cases.some(c=>c.source===x.id)))
+case 'archive':return panel(view,archive)
+case 'offers':return panel(view,sup)
+case 'linked':return panel(view,needs.filter(x=>needLines.some(l=>l.intake===x.id)))
+case 'assigned':return <section>{moves.filter(m=>m.stage!=='cancel'&&!cs(line(m.demand)?.case_id)?.closed).map(moveRow)}</section>
+case 'stock':return <section>{moves.filter(m=>m.extra>0&&!m.depot).map(m=><article key={m.id}>{moveRow(m)}<h3>{m.extra} {name(line(m.supply)?.unit)} · {t('Pendiente de ingreso','Awaiting receipt')}</h3>{deposit(m)}</article>)}{goods.filter(l=>l.kind==='STOCK').map(linePanel)}</section>
+case 'record':{const x=src(id)||archive.find(x=>x.id===id);if(x)return recordView(x);break}
+case 'case':{const c=cs(id);if(c)return caseView(c);break}
+case 'move':{const m=moves.find(m=>m.id===id);if(m)return moveView(m);break}
+}
+return <p>{t('Registro no disponible','Record unavailable')}</p>}
+return <main className="ops" lang={en?'en':'es'}>{head}
+{(error||notice)&&<p role="alert">{error==='FILE'?t('No se pudo adjuntar. Hasta 10 archivos de 50 MB. No se registró la acción.','Could not attach evidence. Up to 10 files of 50 MB. Action not recorded.'):error==='INVALID'?t('Acción rechazada. Verifica cantidades, datos obligatorios y etapa.','Action rejected. Check quantities, required fields and stage.'):t('Datos sin actualizar. Actualiza y comprueba el historial antes de continuar.','Data may be stale. Refresh and check history before proceeding.')}</p>}
+{view!=='home'&&<div>{link('home',t('Tablero','Dashboard'))} <h2>{title}</h2></div>}<div key={route+'-'+board.rev}>{screen()}</div></main>}
