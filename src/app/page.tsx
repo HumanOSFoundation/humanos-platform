@@ -27,7 +27,7 @@ useEffect(()=>{let off=false,map:import('leaflet').Map|undefined
 import('leaflet').then(L=>{if(off||!ref.current)return;map=L.map(ref.current,{scrollWheelZoom:false}).setView([15,0],2)
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:18}).addTo(map)
 const bounds=L.latLngBounds([])
-for(const r of rows){bounds.extend([r.x,r.y]);const el=document.createElement('a');el.textContent=r.label;el.href='/#'+r.route;el.target='_blank';el.rel='noopener';L.circleMarker([r.x,r.y],{color:r.approx?'#a15800':'#006f6f',fillOpacity:.7}).bindPopup(el).addTo(map)}
+for(const r of rows){bounds.extend([r.x,r.y]);const el=document.createElement('a');el.textContent=r.label;el.href='#'+r.route;L.circleMarker([r.x,r.y],{color:r.approx?'#a15800':'#006f6f',fillOpacity:.7}).bindPopup(el).addTo(map)}
 if(rows.length)map.fitBounds(bounds,{maxZoom:11,padding:[25,25]})
 });return()=>{off=true;map?.remove()}},[JSON.stringify(rows)])
 return <div ref={ref} className="opsmap"/>}
@@ -55,7 +55,6 @@ if(!x)return
 void (async()=>{try{const r=await rpc('hos_operations_v3',{p:{action:'detail',id}});if(active)show(r.error||(r.data as {ref?:string})?.ref!==x.ref?false:r.data)}catch{if(active)show(false)}})()
 if(!data?.archive.includes(x))void (async()=>{const r=await db.rpc('humanos_signal_media',{p_references:[x.ref]});if(active)files(r.error?null:r.data?.filter(m=>m.reference===x.ref&&m.bucket===(x.kind==='NEED'?'need-evidence':'capability-evidence'))||[])})()
 return()=>{active=false}},[view,id,data?.rev])
-const open=(r:string,title:ReactNode)=><a href={'/#'+r} target="_blank" rel="noopener" className="pill">{title} ↗</a>
 const link=(r:string,title:ReactNode)=><a href={'#'+r} className="pill">{title} →</a>
 const head=<header><a href="#home"><strong>Human<span>OS</span></strong>　{t('Centro de operaciones','Operations Center')}</a><small>{data&&date(data.at)}</small><button onClick={()=>{localStorage.setItem('hos-locale',en?'es':'en');language(!en)}}>{en?'Español':'English'}</button><button onClick={()=>void reload()}>{t('Actualizar','Refresh')}</button><button onClick={async()=>{await db.auth.signOut({scope:'local'});location.reload()}}>{t('Salir','Sign out')}</button></header>
 if(!data)return <main className="ops">{head}<p>{error?t('No se pudieron verificar los datos. Vuelve a intentar.','Could not verify data. Retry.'):t('Consultando Supabase…','Reading Supabase…')}</p></main>
@@ -71,7 +70,7 @@ const rr=(x:Source)=>link('record-'+x.id,x.ref)
 const row=(x:Source)=><div className="oprow" key={x.id}><div>{rr(x)} <small>{date(x.at_time)}</small><h3>{x.title||x.help_type||name(x.event_code)}</h3><small>{loc(x)} · {x.urgency}</small></div><div>{x.items?.length?x.items.map((i,j)=><p key={j}>{prod(i)} · {amount(i)}</p>):t('Revisión manual','Manual review')}</div></div>
 const available=(l:Line)=>l.available>0&&(!l.expires||l.expires>=board.at.slice(0,10))
 const needLines=lines.filter(l=>l.kind==='NEED'&&l.case_id&&!cs(l.case_id)?.closed)
-const menus:[string,string,number][]=[['cases',t('Casos activos','Active cases'),cases.filter(c=>!c.closed).length],['emergencies',t('Avisos por agrupar','Reports to group'),needs.filter(x=>!linked(x)&&!cases.some(c=>c.source===x.id)).length],['needs',t('Necesidades sin caso','Unlinked requests'),needs.filter(x=>!linked(x)).length],['offers',t('Ofertas','Offers'),sup.length],['linked',t('Necesidades con caso','Linked requests'),new Set(needLines.map(l=>l.intake)).size],['assigned',t('Ofertas con caso','Linked offers'),new Set(moves.filter(m=>m.stage!=='cancel'&&!cs(line(m.demand)?.case_id)?.closed).map(m=>line(m.supply)?.intake)).size],['stock',t('Inventario interno','Internal inventory'),goods.filter(x=>x.kind==='STOCK').length],['closed',t('Casos cerrados','Closed cases'),cases.filter(c=>c.closed).length],['archive',t('Archivo','Archive'),archive.length]]
+const menus:[string,string,number][]=[['cases',t('Casos activos','Active cases'),cases.filter(c=>!c.closed).length],['emergencies',t('Emergencias','Emergency'),needs.filter(x=>!linked(x)&&!cases.some(c=>c.source===x.id)).length],['needs',t('Necesidades sin caso','Unlinked requests'),needs.filter(x=>!linked(x)).length],['offers',t('Ofertas','Offers'),sup.length],['linked',t('Necesidades con caso','Linked requests'),new Set(needLines.map(l=>l.intake)).size],['assigned',t('Ofertas con caso','Linked offers'),new Set(moves.filter(m=>m.stage!=='cancel'&&!cs(line(m.demand)?.case_id)?.closed).map(m=>line(m.supply)?.intake)).size],['stock',t('Inventario interno','Internal inventory'),goods.filter(x=>x.kind==='STOCK').length],['closed',t('Casos cerrados','Closed cases'),cases.filter(c=>c.closed).length],['archive',t('Archivo','Archive'),archive.length]]
 
 const title=menus.find(m=>m[0]===view)?.[1]
 function panel(k:string,arr:Source[]){
@@ -128,7 +127,7 @@ const options=goods.filter(o=>available(o)&&o.unit===l.unit).sort((a,b)=>Number(
 return <article key={l.id}><h3>{summary(l)}</h3><p>{src(l.intake)?.ref} · {t('Recibido','Received')} {l.received} {l.expires&&' · '+l.expires}</p>
 {c?link('case-'+c.id,caseNo(c.id)):n?form('link',{line:l.id},caseSelect()):null}
 {items.map(moveRow)}
-{n&&c&&!c.closed&&available(l)&&form('assign',{line:l.id},<><label>{lab('offer')}<select required name="offer" value={choice['L'+l.id]||''} onChange={e=>pick({...choice,['L'+l.id]:e.target.value})}><option value="">{t('Selecciona una oferta','Select an offer')}</option>{options.map(o=><option key={o.id} value={o.id}>{o.kind==='STOCK'?'INV · ':''}{src(o.intake)?.ref} · {summary(o)}</option>)}</select></label>{selected&&<><p>{t('Máximo','Maximum')} {Math.min(selected.available,l.available)} · {open('record-'+selected.intake,t('Consultar origen','View source'))}</p>{selected.product!==l.product&&input('exception')}</>}{input('qty','','number')}</>)}
+{n&&c&&!c.closed&&available(l)&&form('assign',{line:l.id},<><label>{lab('offer')}<select required name="offer" value={choice['L'+l.id]||''} onChange={e=>pick({...choice,['L'+l.id]:e.target.value})}><option value="">{t('Selecciona una oferta','Select an offer')}</option>{options.map(o=><option key={o.id} value={o.id}>{o.kind==='STOCK'?'INV · ':''}{src(o.intake)?.ref} · {summary(o)}</option>)}</select></label>{selected&&<><p>{t('Máximo','Maximum')} {Math.min(selected.available,l.available)} · {link('record-'+selected.intake,t('Consultar origen','View source'))}</p>{selected.product!==l.product&&input('exception')}</>}{input('qty','','number')}</>)}
 </article>}
 function recordView(x:Source){
 const old=archive.includes(x),n=x.kind==='NEED',verified=belongs(x)
@@ -149,7 +148,7 @@ const n=line(m.demand),o=line(m.supply)
 if(!o||!n)return <p>{t('Falta la referencia.','Missing reference.')}</p>
 const times=audit.filter(a=>a.move_id===id),plan=times.find(a=>a.action==='plan')
 return <><section><h2>D{m.id} · {lab(m.stage)} · {lab('leg')} {m.leg}</h2>{link('case-'+n.case_id,caseNo(n.case_id!))}
-<div className="pair">{[o,n].map(l=><article key={l.id}>{open('record-'+l.intake,(l===o?t('Oferta','Offer'):t('Necesidad','Request'))+' · '+src(l.intake)?.ref)}<p>{summary(l)}</p></article>)}</div>
+<div className="pair">{[o,n].map(l=><article key={l.id}>{link('record-'+l.intake,(l===o?t('Oferta','Offer'):t('Necesidad','Request'))+' · '+src(l.intake)?.ref)}<p>{summary(l)}</p></article>)}</div>
 <p>{m.qty} {name(n.unit)} · {m.origin} → {m.destination||'—'}</p>
 {plan&&m.stage!=='plan'&&tree(plan.details)}
 {m.stage==='travel'&&tree(times.find(a=>a.action==='send')?.details)}
@@ -174,7 +173,7 @@ const group=belongs(x).filter(l=>l.case_id&&!cs(l.case_id)?.closed&&(!x.items?.[
 if(!group.length&&linked(x))return []
 return [{x:v.lat,y:v.lng,route:'record-'+x.id,label:(group.map(l=>caseNo(l.case_id!)).join(' ')||'')+' '+x.ref+' · '+(loc.city||'')+' · '+(loc.gps?'GPS':t('Aprox.','Approx.')),approx:!loc.gps}]
 }))
-const map=<section><h2>{t('Ubicaciones reportadas','Reported locations')} · {pins.length} {open('map',t('Ampliar','Expand'))}</h2>{pins.length?<><MapView rows={pins}/><small>{t('Ámbar · Ubicación aproximada. Los puntos son los declarados por la fuente.','Amber · Approximate location. Points come from reported locations.')}</small>{pins.map((p,i)=><span key={i}>{link(p.route,p.label)}</span>)}</>:<p>{t('Sin coordenadas disponibles','No coordinates available')}</p>}</section>
+const map=<section><h2>{t('Ubicaciones reportadas','Reported locations')} · {pins.length} {link('map',t('Ampliar','Expand'))}</h2>{pins.length?<><MapView rows={pins}/><small>{t('Ámbar · Ubicación aproximada. Los puntos son los declarados por la fuente.','Amber · Approximate location. Points come from reported locations.')}</small>{pins.map((p,i)=><span key={i}>{link(p.route,p.label)}</span>)}</>:<p>{t('Sin coordenadas disponibles','No coordinates available')}</p>}</section>
 async function assistant(){
 const products=Array.from(new Set(lines.map(l=>l.product).filter(p=>Object.hasOwn(words,p))))
 const matches=(ids:string[])=>ids.filter(x=>products.includes(x))
@@ -203,11 +202,11 @@ const balance=stock.get(o.id)||0,take=Math.min(balance,gap);if(!take)return null
 return <p key={o.id}>{link('record-'+o.intake,src(o.intake)!.ref+' · L'+o.id)} · {take} {name(o.unit)} · {o.location}</p>})
 return <article key={n.id}>{link('case-'+n.case_id,caseNo(n.case_id!))} {summary(n)}{matches}<small>{t('Faltante tras la propuesta','Remaining after proposal')} · {gap}</small></article>})}
 {!needLines.length&&<p>{t('Sin necesidades vinculadas a casos activos','No requests linked to active cases')}</p>}</section>}
-const tabs=<nav>{menus.map(([k,label,count])=><a key={k} href={'/#'+k} target="_blank" rel="noopener">{label} ↗<strong>{count}</strong></a>)}</nav>
+const tabs=<nav>{menus.map(([k,label,count])=><a key={k} href={'#'+k}>{label} →<strong>{count}</strong></a>)}</nav>
 const caseList=(list:Case[])=>list.map(c=><article key={c.id}>{link('case-'+c.id,caseNo(c.id))} {src(c.source)?.title} · {src(c.source)?.ref}<p>{lines.filter(l=>l.case_id===c.id&&l.available>0).length} {t('líneas por asignar','items awaiting allocation')}</p></article>)
 function screen():ReactNode{
 switch(view){
-case 'home':return <>{tabs}<section>{open('compare',t('Comparar recursos · IA','Match resources · AI'))} {open('jobs',t('Despachos','Dispatches'))} {moves.filter(m=>m.stage==='travel').length} {t('en tránsito','in transit')} · {moves.filter(m=>m.extra>0&&!m.depot).length} {t('ingresos pendientes','pending deposits')}</section>{map}<label><input type="checkbox" checked={sync} onChange={()=>{filter({});setSync(!sync)}}/>{t('Vincular filtros de producto y ubicación','Link product and location filters')}</label><div className="pair">{panel('needs',pending)}{panel('offers',sup)}</div></>
+case 'home':return <>{tabs}<section>{link('compare',t('Comparar recursos · IA','Match resources · AI'))} {link('jobs',t('Despachos','Dispatches'))} {moves.filter(m=>m.stage==='travel').length} {t('en tránsito','in transit')} · {moves.filter(m=>m.extra>0&&!m.depot).length} {t('ingresos pendientes','pending deposits')}</section>{map}<label><input type="checkbox" checked={sync} onChange={()=>{filter({});setSync(!sync)}}/>{t('Vincular filtros de producto y ubicación','Link product and location filters')}</label><div className="pair">{panel('needs',pending)}{panel('offers',sup)}</div></>
 case 'map':return map
 case 'compare':return compare()
 case 'jobs':return <section>{moves.map(moveRow)}</section>
@@ -226,4 +225,4 @@ case 'move':{const m=moves.find(m=>m.id===id);if(m)return moveView(m);break}
 return <p>{t('Registro no disponible','Record unavailable')}</p>}
 return <main className="ops" lang={en?'en':'es'}>{head}
 {(error||notice)&&<p role="alert">{error==='FILE'?t('No se pudo adjuntar. Hasta 10 archivos de 50 MB. No se registró la acción.','Could not attach evidence. Up to 10 files of 50 MB. Action not recorded.'):error==='INVALID'?t('Acción rechazada. Verifica cantidades, datos obligatorios y etapa.','Action rejected. Check quantities, required fields and stage.'):t('Datos sin actualizar. Actualiza y comprueba el historial antes de continuar.','Data may be stale. Refresh and check history before proceeding.')}</p>}
-{view!=='home'&&<div>{link('home',t('Tablero','Dashboard'))} <h2>{title}</h2></div>}<div key={route+'-'+board.rev}>{screen()}</div></main>}
+{view!=='home'&&<div>{link('home',t('Tablero','Dashboard'))} <a className="pill" href={'#'+route} target="_blank" rel="noopener">{t('Abrir en otra pestaña · requiere iniciar sesión','Open in new tab · sign-in required')} ↗</a>{title&&!['emergencies','needs','offers','linked','archive'].includes(view)&&<h2>{title}</h2>}</div>}<div key={route+'-'+board.rev}>{screen()}</div></main>}
