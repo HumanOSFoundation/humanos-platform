@@ -459,7 +459,26 @@ return [{x:v.lat,y:v.lng,route:'record-'+x.id,label:(pinCase?caseNo(pinCase):'')
 }))
 const map=<section><h2>{t('Ubicaciones reportadas','Reported locations')} · {pins.length} {link('map',t('Ampliar','Expand'))}</h2>{pins.length?<><MapView rows={pins}/><small>{t('Ámbar · Ubicación aproximada. Los puntos son los declarados por la fuente.','Amber · Approximate location. Points come from reported locations.')}</small>{pins.map((p,i)=><span key={i}>{link(p.route,p.label)}</span>)}</>:<p>{t('Sin coordenadas disponibles','No coordinates available')}</p>}</section>
 const tabs=<nav>{menus.map(([k,label,count])=><a key={k} href={'#'+k} style={{padding:'13px',fontWeight:600,color:'#f5fcff'}}><span>{label}</span><strong>{count}</strong>{k==='offers'&&<small>{t('Verificadas','Verified')} · {freeOffers.filter(x=>!x.incomplete&&!waiting(x)).length}</small>}</a>)}</nav>
-const caseList=(list:Case[])=>list.map(c=><article key={c.id}>{link('case-'+c.id,caseNo(c.id))} {src(c.source)?.title} · {src(c.source)?.ref}<p>{requestsFor(c.id).length} {t('necesidades','requests')} · {requestsFor(c.id).filter(x=>waiting(x)&&!x.items?.every((_,i)=>audit.some(a=>a.intake===x.id&&a.action==='confirm_source'&&Number(a.details.position)===i))).length} {t('por verificar','pending verification')}</p><p>{lines.filter(l=>l.case_id===c.id&&l.available>0).length} {t('líneas por asignar','items awaiting allocation')}</p></article>)
+const caseCountries=new Intl.DisplayNames([en?'en':'es'],{type:'region'})
+function caseLocations(c:Case){
+ const origin=src(c.source)
+ const records=origin?[origin,...requestsFor(c.id).filter(r=>r.id!==origin.id)]:requestsFor(c.id)
+ const locations=new Map<string,string>()
+ for(const r of records){
+ const places=r.locations?.length?r.locations:[{country:r.country,region:r.region,city:r.city}]
+ for(const p of places){
+ const country=p.country?.trim()||r.country?.trim()
+ const name=country&&/^[a-z]{2}$/i.test(country)?caseCountries.of(country.toUpperCase()):country
+ const region=p.region?.trim(),city=p.city?.trim()
+ if(!name&&!region&&!city)continue
+ const text=[name||'—',region||'—',city||'—'].join(' · ')
+ locations.set(clean(text),text)
+ }
+ }
+ const all=Array.from(locations.values())
+ return <>{all[0]||t('Ubicación pendiente','Location pending')}{all.length>1&&<details><summary>+{all.length-1} {t('ubicaciones adicionales','additional locations')}</summary>{all.slice(1).map(v=><p key={v}>{v}</p>)}</details>}</>
+}
+const caseList=(list:Case[])=>list.map(c=><article key={c.id}>{link('case-'+c.id,caseNo(c.id))} {src(c.source)?.title} · {src(c.source)?.ref}{!c.closed&&<> · {caseLocations(c)}</>}<p>{requestsFor(c.id).length} {t('necesidades','requests')} · {requestsFor(c.id).filter(x=>waiting(x)&&!x.items?.every((_,i)=>audit.some(a=>a.intake===x.id&&a.action==='confirm_source'&&Number(a.details.position)===i))).length} {t('por verificar','pending verification')}</p><p>{lines.filter(l=>l.case_id===c.id&&l.available>0).length} {t('líneas por asignar','items awaiting allocation')}</p></article>)
 function screen():ReactNode{
 switch(view){
 case 'home':return <>{tabs}<section>{link('compare','HumanOS AI')} {link('jobs',t('Despachos','Dispatches'))} {moves.filter(m=>m.stage==='travel').length} {t('en tránsito','in transit')} · {moves.filter(m=>m.extra>0&&!m.depot).length} {t('ingresos pendientes','pending deposits')}</section>{map}<label><input type="checkbox" checked={sync} onChange={()=>{if(!sync){const next={...filters};const source=sharedKeys.some(key=>filters['needs'+key])?'needs':'offers';for(const key of sharedKeys)next['offers'+key]=next['needs'+key]=filters[source+key]||'';filter(next)}setSync(!sync)}}/>{t('Vincular producto y ubicación (prioridad a necesidades)','Link product and location (requests first)')}</label><div className="pair">{panel('needs',pending)}{panel('offers',freeOffers)}</div></>
