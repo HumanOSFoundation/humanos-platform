@@ -13,18 +13,54 @@ export function useOperator() {
 }
 
 // The root layout stays mounted across internal Next.js navigation.
-// Only a successful password submission in this document can unlock it.
+// Validate the restored identity and operator role before rendering protected content.
 export default function OperatorGate({ children }: { children: ReactNode }) {
   const [operator, setOperator] = useState<Operator | null>(null);
   const [es,setEs]=useState(false)
   useEffect(()=>{setEs(localStorage.getItem("hos-locale")==="es")},[])
+  const [checking, setChecking] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const db = getSignalsClient();
-    const subscription = db?.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT" || (event === "TOKEN_REFRESHED" && !session)) setOperator(null);
+    if (!db) { setChecking(false); return; }
+    let revision = 0;
+    let verified = "";
+    const subscription = db.auth.onAuthStateChange((event, session) => {
+      const ticket = ++revision;
+      if (!session || event === "SIGNED_OUT") {
+        verified = "";
+        setOperator(null);
+        setChecking(false);
+        return;
+      }
+      const id = session.user.id;
+      if (verified === id) return;
+      setOperator(null);
+      setChecking(true);
+      // Run outside the auth callback so the client can release its session lock.
+      setTimeout(async () => {
+        if (ticket !== revision) return;
+        try {
+          const { data, error } = await db.auth.getUser();
+          if (ticket !== revision) return;
+          if (error || data.user?.id !== id) throw new Error("Session unavailable");
+          const check = await db.rpc("humanos_list_operations_inbox", { p_offset: 0, p_limit: 1 }).select("reference");
+          if (ticket !== revision) return;
+          if (check.error) {
+            if (check.error.code === "42501") await db.auth.signOut({ scope: "local" });
+            throw new Error("Operator access unavailable");
+          }
+          verified = id;
+          setError("");
+          setOperator({ db, userId: id });
+        } catch {
+          if (ticket === revision) setError("Unable to verify operator access. Please sign in again.");
+        } finally {
+          if (ticket === revision) setChecking(false);
+        }
+      }, 0);
     }).data.subscription;
     // A history restore can revive the entire document, including its JS heap.
     function hide(event: PageTransitionEvent) {
@@ -36,7 +72,8 @@ export default function OperatorGate({ children }: { children: ReactNode }) {
     window.addEventListener("pagehide", hide);
     window.addEventListener("pageshow", restore);
     return () => {
-      subscription?.unsubscribe();
+      ++revision;
+      subscription.unsubscribe();
       window.removeEventListener("pagehide", hide);
       window.removeEventListener("pageshow", restore);
     };
@@ -57,14 +94,7 @@ export default function OperatorGate({ children }: { children: ReactNode }) {
         password: String(credentials.get("password")),
       });
       if (error || !data.session) return setError("Sign-in failed. Check your credentials.");
-      // This RPC enforces require_operator() even if there are no signals.
-      const check = await db.rpc("humanos_list_operations_inbox", { p_offset: 0, p_limit: 1 }).select("reference");
-      if (check.error) {
-        setError(check.error.code === "42501" ? "Operator access required." : "Unable to verify operator access. Try again.");
-        await db.auth.signOut({ scope: "local" });
-        return;
-      }
-      setOperator({ db, userId: data.session.user.id });
+      // The shared auth listener handles permission checks for every tab.
     } catch {
       setError("Unable to verify access. Please try again.");
     } finally {
@@ -73,7 +103,8 @@ export default function OperatorGate({ children }: { children: ReactNode }) {
     }
   }
 
-  if (operator) return <OperatorContext.Provider value={operator}>{children}</OperatorContext.Provider>;
+  if (checking) return <main className="min-h-screen bg-[#071827] p-5 text-slate-50">{es?"Verificando acceso…":"Checking access…"}</main>;
+  if (operator) return <OperatorContext.Provider key={operator.userId} value={operator}>{children}</OperatorContext.Provider>;
   return (
     <main className="grid min-h-screen place-items-center bg-[#071827] p-5 text-slate-50">
       <section className="w-full max-w-md rounded-2xl border border-[#315469] bg-[#0d2639] p-7">

@@ -77,7 +77,7 @@ void (async()=>{try{const r=await rpc('hos_operations_v3',{p:{action:'detail',id
 if(!data?.archive.includes(x))void (async()=>{const r=await db.rpc('humanos_signal_media',{p_references:[x.ref]});if(active)files(r.error?null:r.data?.filter(m=>m.reference===x.ref&&m.bucket===(x.kind==='NEED'?'need-evidence':'capability-evidence'))||[])})()
 return()=>{active=false}},[view,id,data?.rev])
 const link=(r:string,title:ReactNode)=><a href={'#'+r} className="pill">{title} →</a>
-const head=<header><a href="#home"><strong>Human<span>OS</span></strong>　{t('Centro de operaciones','Operations Center')}</a><small>{data&&date(data.at)}</small><button onClick={()=>{localStorage.setItem('hos-locale',en?'es':'en');language(!en)}}>{en?'Español':'English'}</button><button onClick={()=>void reload()}>{t('Actualizar','Refresh')}</button><button onClick={async()=>{await db.auth.signOut({scope:'local'});location.reload()}}>{t('Salir','Sign out')}</button></header>
+const head=<header><a href="#home"><strong>Human<span>OS</span></strong>　{t('Centro de operaciones','Operations Center')}</a><small>{data&&date(data.at)}</small><button onClick={()=>{localStorage.setItem('hos-locale',en?'es':'en');language(!en)}}>{en?'Español':'English'}</button><button onClick={()=>void reload()}>{t('Actualizar','Refresh')}</button><button onClick={async()=>{const result=await db.auth.signOut({scope:'local'});if(result.error){alert(t('No se pudo cerrar la sesión. Vuelve a intentarlo.','Sign out failed. Please retry.'));return}location.reload()}}>{t('Salir','Sign out')}</button></header>
 if(!data)return <main className="ops">{head}<p>{error?t('No se pudieron verificar los datos. Vuelve a intentar.','Could not verify data. Retry.'):t('Consultando Supabase…','Reading Supabase…')}</p></main>
 const board=data,{sources,lines,cases,moves,audit,archive}=board
 const src=(i:number)=>sources.find(x=>x.id===i),line=(i:number)=>lines.find(x=>x.id===i),cs=(i?:number)=>cases.find(c=>c.id===i)
@@ -135,11 +135,11 @@ return <section><p>{t('Solo cantidades asignadas a casos activos','Only quantiti
 {assignedOffers.map(x=><article key={x.id}>{rr(x)}
 {assignedMoves.filter(m=>line(m.supply)?.intake===x.id).map(m=>{
 const n=line(m.demand)!,o=line(m.supply)!
-return <article key={m.id}>{link('case-'+n.case_id,caseNo(n.case_id!))} {link('record-'+n.intake,src(n.intake)?.ref||'—')}
+return <article key={m.id}>{caseLink(n.case_id!)} {link('record-'+n.intake,src(n.intake)?.ref||'—')}
 <h3>{t('Asignado al caso','Allocated to case')} · {m.qty} {display(o.unit)} · {display(o.product)}</h3>
-{link('move-'+m.id,'D'+m.id+' · '+lab(m.stage))}</article>})}</article>)}</section>}
+{openDetail('move-'+m.id,dispatchNo(m)+' · '+lab(m.stage))}</article>})}</article>)}</section>}
 function matchView(x:Source,target:number){
-return <section><h2>{t('Comparar ofertas','Compare offers')} · {x.ref}</h2>{link('case-'+target,caseNo(target))} {rr(x)}
+return <section><h2>{t('Comparar ofertas','Compare offers')} · {x.ref}</h2>{caseLink(target)} {rr(x)}
 <p>{x.title} · {loc(x)}</p>
 {x.items?.map((it,pos)=>{
 const l=belongs(x).find(v=>v.pos===pos)
@@ -231,9 +231,13 @@ const url=URL.createObjectURL(data),a=document.createElement('a');a.href=url;a.d
 }
 function form(action:string,args:Args,children?:ReactNode,expanded=false){
 return <details className="action" open={expanded||undefined}><summary>{lab(action)}</summary><form onInput={e=>e.currentTarget.dataset.dirty='1'} onSubmit={e=>void submit(e,action,args)}>{children}<label>{(action==='propose_need'||action==='correct_detail')?lab('reason'):lab('note')}<textarea name="note" required maxLength={1500}/></label><small>{t('* Opcional · No incluyas documentos de identidad ni datos médicos.','* Optional · Do not enter identity documents or patient data.')}</small><label>{t('Evidencia opcional · Fotos, videos o PDF','Optional evidence · Photos, videos or PDFs')}<input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,video/mp4,video/quicktime,application/pdf"/></label><label><input type="checkbox" required/> {t('Comprobé la información y autorizo este registro','I checked the information and confirm this entry')}</label><button className="go" disabled={busy||!!notice||error==='READ'}>{lab(action)}</button></form></details>}
-const summary=(l:Line)=>'L'+l.id+' · '+name(l.product)+' · '+l.qty+' '+name(l.unit)+' · '+l.location+' · '+t('Saldo','Balance')+' '+l.available
+const summary=(l:Line)=>display(l.product)+' · '+l.qty+' '+display(l.unit)+' · '+l.location+' · '+(l.kind==='NEED'?t('Por asignar','Unallocated'):t('Disponible','Available'))+' '+l.available
+const openDetail=(r:string,title:string)=><a className="pill" target="_blank" rel="noopener" href={'#'+r}>{title} ↗</a>
+const caseLink=(key:number)=>openDetail('case-'+key,t('Ver expediente del caso','View case file')+' · '+caseNo(key))
+const dispatchNo=(m:Move)=>t('Despacho ','Dispatch ')+String(m.id).padStart(3,'0')
+const progressBar=(label:string,value:number,total:number)=><label>{label} · {value} / {total} {total>0?'('+Math.floor(value*100/total)+'%)':''}<progress max={total||1} value={value}/></label>
 function requested(x:Source){return x.items?.map((it,j)=><p key={j}><strong>{display(it.category)} · {prod(it)}</strong> — {lab('qty')} · {amount(it)}</p>)}
-function association(x:Source){const key=associations.get(x.id);return key?<p>{link('case-'+key,caseNo(key))} · {statusText(x)}</p>:null}
+function association(x:Source){const key=associations.get(x.id);return key?<p>{caseLink(key)} · {statusText(x)}</p>:null}
 function attachForm(x:Source){
 if(linked(x))return association(x)
 if(x.incomplete)return <p>{t('Revisar información original','Review original submission')}</p>
@@ -251,14 +255,32 @@ if(v==null||v==='')return '—'
 if(typeof v==='boolean')return v?t('Sí','Yes'):t('No','No')
 if(typeof v!=='object')return String(v)
 return <dl>{Object.entries(v).filter(([k])=>!/(token|secret|password|client_hash)/i.test(k)).map(([k,val])=><div key={k}><dt>{/^\d+$/.test(k)?Number(k)+1:lab(k)}</dt><dd>{tree(val)}</dd></div>)}</dl>}
+function fulfillment(l:Line,items:Move[]){
+const active=items.filter(m=>m.stage!=='cancel')
+const supplies=Array.from(new Set(active.map(m=>m.supply)))
+const assigned=Number((l.qty-l.available).toFixed(3))
+return <div className="coverage">
+<h3>{t('Estado de la necesidad','Request status')} · {display(l.product)} · {display(l.unit)}</h3>
+<p>{l.location}</p>
+<div className="metrics">{[[t('Solicitado','Requested'),l.qty],[t('Asignado','Allocated'),assigned],[t('Por asignar','Unallocated'),l.available],[t('Recepción final','Final receipt'),l.received]].map(([label,v])=><div key={label}><small>{label}</small><strong>{v}</strong></div>)}</div>
+<div className="pair">{progressBar(t('Asignación','Allocation'),assigned,l.qty)}{progressBar(t('Recepción final','Final receipt'),l.received,l.qty)}</div>
+<h3>{t('Ofertas relacionadas','Related offers')} · {new Set(supplies.map(s=>line(s)?.intake)).size}</h3>
+{!supplies.length&&<p>{t('Sin recursos asignados','No resources allocated')}</p>}
+{supplies.map(s=>{const o=line(s);if(!o)return <p key={s}>{t('Referencia pendiente','Reference unavailable')}</p>
+const x=src(o.intake),qty=Number(active.filter(m=>m.supply===s).reduce((a,m)=>a+m.qty,0).toFixed(3))
+return <article key={s}><strong>{o.kind==='STOCK'?t('Inventario interno','Internal stock'):t('Oferta','Offer')} · {x?.ref}</strong>
+<p>{display(o.product)} · {o.location}</p>
+<p>{t('Cantidad verificada','Verified quantity')} · {o.qty} {display(o.unit)}　{t('Asignado a esta necesidad','Allocated to this request')} · {qty}　{t('Disponible','Available')} · {o.available}</p>
+{openDetail('record-'+o.intake,t('Ver oferta completa','View full offer'))}</article>})}
+{items.length>0&&<><h3>{t('Logística y seguimiento','Logistics and tracking')}</h3>{items.map(moveRow)}</>}
+</div>}
 function linePanel(l:Line){
 const n=l.kind==='NEED',c=cs(l.case_id),items=moves.filter(m=>m.demand===l.id||m.supply===l.id)
 const selected=goods.find(o=>o.id===Number(choice['L'+l.id]))
 const options=goods.filter(o=>available(o)&&o.unit===l.unit).sort((a,b)=>Number(b.product===l.product)-Number(a.product===l.product))
-return <article key={l.id}><h3>{l.kind==='CAPABILITY'?t('Recurso verificado','Verified resource')+' · '+display(l.product):summary(l)}</h3>
+return <article key={l.id}>{n?fulfillment(l,items):<><h3>{l.kind==='CAPABILITY'?t('Recurso verificado','Verified resource')+' · '+display(l.product):summary(l)}</h3>
 {l.kind==='CAPABILITY'&&<><p>{t('Cantidad verificada','Verified quantity')} · {l.qty} {display(l.unit)}　{t('Saldo disponible','Remaining balance')} · {l.available} {display(l.unit)}</p><p>{t('Ubicación registrada en la verificación','Location entered during verification')} · {l.location}</p>{audit.filter(a=>a.action==='verify'&&a.line_id===l.id).map(a=><small key={a.id}>{date(a.recorded)} · {lab('note')} · {a.details.note}</small>)}</>}<p>{src(l.intake)?.ref} · {t('Recibido','Received')} {l.received} {l.expires&&' · '+l.expires}</p>
-{c?link('case-'+c.id,caseNo(c.id)):null}
-{items.map(moveRow)}
+{items.map(moveRow)}</>}
 {n&&c&&!c.closed&&!pendingChange(l.intake,l.pos)&&available(l)&&form('assign',{line:l.id},<><label>{lab('offer')}<select required name="offer" value={choice['L'+l.id]||''} onChange={e=>pick({...choice,['L'+l.id]:e.target.value})}><option value="">{t('Selecciona una oferta','Select an offer')}</option>{options.map(o=><option key={o.id} value={o.id}>{o.kind==='STOCK'?'INV · ':''}{src(o.intake)?.ref} · {summary(o)}</option>)}</select></label>{selected&&<><p>{t('Máximo','Maximum')} {Math.min(selected.available,l.available)} · {link('record-'+selected.intake,t('Consultar origen','View source'))}</p>{selected.product!==l.product&&input('exception')}</>}{input('qty','','number')}</>)}
 </article>}
 function needReview(x:Source,it:Item,pos:number,target:number,l?:Line){
@@ -321,22 +343,30 @@ return <><section><h2>{x.ref} · {date(x.at_time)}</h2><p>{x.title||offerTitle(x
 {(!n||!!target)&&x.items?.map((it,pos)=>{const l=verified.find(v=>v.pos===pos)
 return <article key={pos}><h3>{pos+1} · {prod(it)} · {amount(it)}</h3><p>{display(it.category)} · {display(it.sub)}</p>
 {n&&target&&!x.incomplete?needReview(x,it,pos,target,l):l?linePanel(l):it.shared||x.incomplete?<p>{t('Revisión manual requerida','Manual review required')}</p>:form('verify',{id,pos,caseId:target},<><p>{t('Confirma cantidad y unidad con la fuente. Un intervalo no equivale a una cantidad exacta.','Confirm quantity and unit with the source. A range is not an exact count.')}</p>{input('product',it.product==='other'?'':it.product,'text',true,!!it.product&&it.product!=='other')}{input('unit',it.unit==='other'?'':it.unit,'text',true,!!it.unit&&it.unit!=='other')}{input('qty',it.declared??'','number')}{input('location')}</>)}</article>})}
-{form('note',{id})}</>}</section>{!old&&log(audit.filter(a=>a.intake===id||verified.some(l=>a.line_id===l.id||moves.some(m=>m.id===a.move_id&&m.supply===l.id))))}</>}
-function moveRow(m:Move){return <div key={m.id} className="oprow">{link('move-'+m.id,'D'+m.id+' · '+lab(m.stage))}<small>{m.qty} · {name(line(m.demand)?.unit)} · {lab('leg')} {m.leg} · {m.origin} → {m.destination||'—'}</small></div>}
+{form('note',{id})}</>}</section>{!old&&log(audit.filter(a=>a.intake===id||verified.some(l=>a.line_id===l.id||moves.some(m=>m.id===a.move_id&&(m.supply===l.id||m.demand===l.id)))))}</>}
+function moveRow(m:Move){
+const supply=line(m.supply),need=line(m.demand)
+const next=m.stage==='travel'?t('Registrar entrega del tramo','Record leg delivery'):t('Ver detalles del transporte','View transport details')
+return <div key={m.id} className="oprow"><div><strong>{dispatchNo(m)} · {lab(m.stage)}</strong>
+<p>{t('Oferta relacionada','Related offer')} · {supply&&src(supply.intake)?.ref}　{t('Necesidad','Request')} · {need&&src(need.intake)?.ref}</p>
+<p>{m.qty} {display(need?.unit)} · {lab('leg')} {m.leg} · {m.origin} → {m.destination||'—'}</p>
+{m.destination&&<small>{lab(m.final_stop?'final':'intermediate')}{m.stage==='travel'&&t(' · Entrega del tramo pendiente',' · Leg delivery pending')}</small>}</div>
+{openDetail('move-'+m.id,t('Ver transporte','View transport')+' · '+dispatchNo(m))}
+{m.stage==='travel'&&openDetail('move-'+m.id+'-deliver',next)}</div>}
 const deposit=(m:Move)=>m.extra>0&&!m.depot&&form('deposit',{move:m.id},<>{input('qty',m.extra,'number',true,true)}{input('warehouse')}{input('receiver')}</>)
 function moveView(m:Move){
 const n=line(m.demand),o=line(m.supply)
 if(!o||!n)return <p>{t('Falta la referencia.','Missing reference.')}</p>
 const times=audit.filter(a=>a.move_id===id),plan=times.find(a=>a.action==='plan')
-return <><section><h2>D{m.id} · {lab(m.stage)} · {lab('leg')} {m.leg}</h2>{link('case-'+n.case_id,caseNo(n.case_id!))}
-<div className="pair">{[o,n].map(l=><article key={l.id}>{link('record-'+l.intake,(l===o?t('Oferta','Offer'):t('Necesidad','Request'))+' · '+src(l.intake)?.ref)}<p>{summary(l)}</p></article>)}</div>
+return <><section><h2>{dispatchNo(m)} · {lab(m.stage)} · {lab('leg')} {m.leg}</h2>{caseLink(n.case_id!)}
+<div className="pair">{[o,n].map(l=><article key={l.id}>{openDetail('record-'+l.intake,(l===o?t('Oferta','Offer'):t('Necesidad','Request'))+' · '+src(l.intake)?.ref)}<p>{summary(l)}</p></article>)}</div>
 <p>{m.qty} {name(n.unit)} · {m.origin} → {m.destination||'—'}</p>
 {plan&&m.stage!=='plan'&&tree(plan.details)}
 {m.stage==='travel'&&tree(times.find(a=>a.action==='send')?.details)}
 {m.stage==='plan'&&m.leg===1&&form('edit',{move:id},<><p>{t('Cero anula la reserva.','Zero cancels the reservation.')}</p>{input('qty',m.qty,'number')}</>)}
 {m.stage==='plan'&&form('plan',{move:id},<>{select('stop',['intermediate','final'])}{input('destination')}{input('carrier')}{input('driver')}{input('phone')}{input('vehicle')}{input('waybill','','text',false)}{input('departure','','datetime-local')}{input('eta','','datetime-local')}</>,true)}
 {m.stage==='send'&&form('send',{move:id},<>{input('qty',m.qty,'number',true,true)}{input('released')}{input('collector')}{m.leg===1&&o.kind!=='STOCK'&&o.available>0&&<><p>{t('Excedente disponible','Extra available')} {o.available}</p>{input('extra',0,'number')}{input('warehouse','','text',false)}</>}</>)}
-{m.stage==='travel'&&<>{form('track',{move:id},input('location'))}{form('deliver',{move:id},<><p>{lab(m.final_stop?'final':'intermediate')}</p>{input('receiver')}{input('qty','','number')}</>)}</>}
+{m.stage==='travel'&&<>{form('track',{move:id},input('location'))}{form('deliver',{move:id},<><p>{lab(m.final_stop?'final':'intermediate')}</p>{input('receiver')}{input('qty','','number')}</>,route.endsWith('-deliver'))}</>}
 {['receive','issue'].includes(m.stage)&&form('receive',{move:id},<>{input('receiver')}{input('qty','','number')}{select('condition',['ok','issue'])}</>)}
 {deposit(m)}</section>{log(times)}</>}
 
@@ -345,7 +375,7 @@ const group=lines.filter(l=>l.case_id===c.id)
 return <><section><h2>{caseNo(c.id)} · {src(c.source)?.title} · {c.closed?t('Cerrado','Closed'):t('Activo','Active')}</h2>{link('record-'+c.source,t('Emergencia','Emergency'))}
 <h3>{t('Necesidades del caso','Case requests')} · {requestsFor(c.id).length}</h3>{requestsFor(c.id).map(x=><article key={x.id}>{rr(x)} · {statusText(x)} · {loc(x)}{requested(x)}{!c.closed&&matchLink(x)}</article>)}
 <p>{t('Líneas con faltantes','Items awaiting allocation')} · {group.filter(l=>l.available>0).length}　{t('Completadas','Completed')} · {group.filter(l=>l.received===l.qty).length}</p>
-{group.map(linePanel)}
+{group.map(l=><div key={l.id}>{openDetail('record-'+l.intake,t('Ver necesidad','View request')+' · '+src(l.intake)?.ref)}{linePanel(l)}</div>)}
 {!c.closed&&<>{link('needs',t('Vincular necesidades','Link requests'))}{form('note',{caseId:id})}{!requestsFor(c.id).some(waiting)&&!!group.length&&group.every(l=>l.received===l.qty)&&form('close',{caseId:id})}</>}</section>{log(audit.filter(a=>a.case_id===id||a.intake===c.source||group.some(l=>l.intake===a.intake)))}</>}
 const pending=needs.filter(x=>!linked(x)),active=cases.filter(c=>!c.closed)
 const pins=needs.flatMap(x=>(x.locations||[]).flatMap(loc=>{
@@ -382,7 +412,7 @@ let gap=n.available
 const matches=goods.filter(o=>o.product===n.product&&o.unit===n.unit&&available(o)).map(o=>{
 const balance=stock.get(o.id)||0,take=Math.min(balance,gap);if(!take)return null;gap=Number((gap-take).toFixed(3));stock.set(o.id,Number((balance-take).toFixed(3)))
 return <p key={o.id}>{link('record-'+o.intake,src(o.intake)!.ref+' · L'+o.id)} · {take} {name(o.unit)} · {o.location}</p>})
-return <article key={n.id}>{link('case-'+n.case_id,caseNo(n.case_id!))} {src(n.intake)&&matchLink(src(n.intake)!)} {summary(n)}{matches}<small>{t('Faltante tras la propuesta','Remaining after proposal')} · {gap}</small></article>})}
+return <article key={n.id}>{caseLink(n.case_id!)} {src(n.intake)&&matchLink(src(n.intake)!)} {summary(n)}{matches}<small>{t('Faltante tras la propuesta','Remaining after proposal')} · {gap}</small></article>})}
 {!ai&&attached.filter(waiting).map(x=><p key={x.id}>{x.ref} · {statusText(x)} {matchLink(x)}</p>)}{!needLines.length&&<p>{t('Sin recursos verificados para comparar en casos activos','No verified resources to compare in active cases')}</p>}</section>}
 const tabs=<nav>{menus.map(([k,label,count])=><a key={k} href={'#'+k} style={{padding:'13px',fontWeight:600,color:'#f5fcff'}}><span>{label}</span><strong>{count}</strong>{k==='offers'&&<small>{t('Verificadas','Verified')} · {freeOffers.filter(x=>!x.incomplete&&!waiting(x)).length}</small>}</a>)}</nav>
 const caseList=(list:Case[])=>list.map(c=><article key={c.id}>{link('case-'+c.id,caseNo(c.id))} {src(c.source)?.title} · {src(c.source)?.ref}<p>{requestsFor(c.id).length} {t('necesidades','requests')} · {requestsFor(c.id).filter(x=>waiting(x)&&!x.items?.every((_,i)=>audit.some(a=>a.intake===x.id&&a.action==='confirm_source'&&Number(a.details.position)===i))).length} {t('por verificar','pending verification')}</p><p>{lines.filter(l=>l.case_id===c.id&&l.available>0).length} {t('líneas por asignar','items awaiting allocation')}</p></article>)
@@ -408,4 +438,4 @@ case 'move':{const m=moves.find(m=>m.id===id);if(m)return moveView(m);break}
 return <p>{t('Registro no disponible','Record unavailable')}</p>}
 return <main className="ops" lang={en?'en':'es'}>{head}
 {(error||notice)&&<p role="alert">{error==='FILE'?t('No se pudo adjuntar. Hasta 10 archivos de 50 MB. No se registró la acción.','Could not attach evidence. Up to 10 files of 50 MB. Action not recorded.'):error==='INVALID'?t('Acción rechazada. Verifica cantidades, datos obligatorios y etapa.','Action rejected. Check quantities, required fields and stage.'):t('Datos sin actualizar. Actualiza y comprueba el historial antes de continuar.','Data may be stale. Refresh and check history before proceeding.')}</p>}
-{view!=='home'&&<div>{link('home',t('Tablero','Dashboard'))} {view==='record'&&src(id)?.kind==='CAPABILITY'&&<a className="pill" href="#offers">{t('Volver a Ofertas','Back to Offers')}</a>} <a className="pill" href={'#'+route} target="_blank" rel="noopener">{t('Abrir en otra pestaña · requiere iniciar sesión','Open in new tab · sign-in required')} ↗</a>{title&&!['emergencies','needs','offers','linked','archive'].includes(view)&&<h2>{title}</h2>}</div>}<div key={route+'-'+board.rev}>{screen()}</div></main>}
+{view!=='home'&&<div>{link('home',t('Tablero','Dashboard'))} {view==='record'&&src(id)?.kind==='CAPABILITY'&&<a className="pill" href="#offers">{t('Volver a Ofertas','Back to Offers')}</a>} <a className="pill" href={'#'+route} target="_blank" rel="noopener">{t('Abrir en otra pestaña','Open in new tab')} ↗</a>{title&&!['emergencies','needs','offers','linked','archive'].includes(view)&&<h2>{title}</h2>}</div>}<div key={route+'-'+board.rev}>{screen()}</div></main>}
