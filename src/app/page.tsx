@@ -7,7 +7,7 @@ import intakeRules from './verification-fields.json'
 import catalog from './ops-catalog.json'
 import './ops.css'
 type Values=Record<string,string>
-type Item={request?:string;persons?:(number|null)[];category?:string;sub?:string;product?:string;unit?:string;area?:string;range?:number[];declared?:number;estimate?:string;shared?:boolean;destinations?:string[]}
+type Item={type?:string;request?:string;persons?:(number|null)[];category?:string;sub?:string;product?:string;unit?:string;area?:string;range?:number[];declared?:number;estimate?:string;shared?:boolean;destinations?:string[]}
 type Source={id:number;ref:string;at_time:string;kind:string;title?:string;urgency?:string;country?:string;place?:string;city?:string;region?:string;offer_country?:string;help_type?:string;legacy?:string;event_code?:string;event_label?:string;locations?:{id:string;city?:string;region?:string;country?:string;municipality?:string;urgency?:string;gps?:{lat:number;lng:number};approximate?:{lat:number;lng:number}}[];items?:Item[];incomplete?:boolean}
 type Case={id:number;source:number;closed:boolean}
 type Line={id:number;intake:number;pos:number;kind:string;product:string;unit:string;qty:number;available:number;received:number;location:string;case_id?:number;expires?:string}
@@ -16,6 +16,10 @@ type Log={id:number;actor:string;recorded:string;action:string;details:Values;ca
 type Board={at:string;rev:number;sources:Source[];archive:Source[];cases:Case[];lines:Line[];moves:Move[];audit:Log[]}
 type Args={offer?:number;proposal?:number;original?:Item;locations?:Source["locations"];id?:number;caseId?:number;line?:number;move?:number;pos?:number}
 type Rpc=(name:string,args:{p:unknown})=>Promise<{data:unknown;error:{message:string}|null}>
+const sharedKeys=['category','sub','type','product','country','region','municipality','city']
+const childrenOf:Record<string,string[]>={category:['sub','type','product'],sub:['type','product'],type:['product'],country:['region','municipality','city'],region:['municipality','city'],municipality:['city']}
+const filterGroups:[string,string,string,string,string[]][]=[["T1","food.shelf","Granos y cereales","Grains and cereals",["P1-1","P1-2","P1-3","P1-4"]],["T2","food.shelf","Legumbres","Legumes",["P2-1","P2-2","P2-3","P2-4"]],["T3","food.shelf","Harinas y pastas","Flours and pasta",["P3-1","P3-2","P3-3","P3-4"]],["T4","food.shelf","Proteínas enlatadas","Canned proteins",["P4-1","P4-2","P4-3","P4-4"]],["T5","food.shelf","Vegetales enlatados","Canned vegetables",["P5-1","P5-2","P5-3","P5-4"]],["T6","food.shelf","Frutas en conserva","Preserved fruit",["P6-1","P6-2","P6-3"]],["T7","food.shelf","Lácteos de larga duración","Shelf-stable dairy",["P7-1","P7-2","P7-3"]],["T8","food.shelf","Aceites y condimentos","Oils and seasonings",["P8-1","P8-2","P8-3"]],["T9","food.shelf","Alimentos energéticos","Energy foods",["P9-1","P9-2","P9-3"]],["T10","food.shelf","Raciones de emergencia","Emergency rations",["P10-1","P10-2","P10-3"]],["T11","food.fresh","Vegetales","Vegetables",["P11-1","P11-2","P11-3","P11-4","P11-5"]],["T12","food.fresh","Frutas","Fruit",["P12-1","P12-2","P12-3","P12-4"]],["T13","food.fresh","Proteínas","Proteins",["P13-1","P13-2","P13-3","P13-4"]],["T14","food.fresh","Lácteos","Dairy",["P14-1","P14-2","P14-3"]],["T15","food.fresh","Panadería","Bakery",["P15-1","P15-2","P15-3"]],["T16","food.fresh","Comidas preparadas","Prepared meals",["P16-1","P16-2","P16-3","P16-4"]],["T17","food.animal","Perros","Dogs",["P17-1","P17-2"]],["T18","food.animal","Gatos","Cats",["P18-1","P18-2"]],["T19","food.animal","Ganado","Livestock",["P19-1","P19-2","P19-3"]],["T20","food.animal","Aves","Poultry",["P20-1","P20-2","P20-3"]],["T21","food.animal","Caballos","Horses",["P21-1","P21-2","P21-3"]],["T22","water.potable","Agua embotellada","Bottled water",["P22-1"]],["T23","shelter.temporary","Carpas familiares","Family tents",["P23-1"]],["T24","hygiene.personal","Cuidado dental","Dental care",["P24-1"]],["T25","clothing.shoes","Botas","Boots",["P25-1"]],["T26","transport.freight","Camiones","Trucks",["P26-1"]],["T27","emergency.power","Linternas","Flashlights",["P27-1"]],["T28","infrastructure.debris","Maquinaria pesada","Heavy machinery",["P28-1"]],["T29","infrastructure.basic","Extracción y drenaje de agua","Water removal and drainage",["P29-1","P29-2","P29-3","P29-4"]],["T30","water.purify","Filtración","Filtration",["P30-1","P30-2","P30-3","P30-4"]],["T31","water.purify","Purificación y desinfección","Purification and disinfection",["P31-1","P31-2","P31-3"]],["T32","water.purify","Plantas de tratamiento","Treatment plants",["P32-1","P32-2","P32-3"]],["T33","medical.equipment","Diagnóstico y monitoreo","Diagnostics and monitoring",["P33-1","P33-2","P33-3","P33-4","P33-5","P33-6","P33-7"]],["T34","medical.equipment","Atención y soporte médico","Medical care and support",["P34-1","P34-2","P34-3","P34-4","P34-5","P34-6"]],["T35","medical.equipment","Mobiliario y movilidad hospitalaria","Hospital furniture and mobility",["P35-1","P35-2","P35-3","P35-4","P35-5","P35-6"]],["T36","emergency.comms","Radiocomunicaciones","Radio communications",["P36-1","P36-2","P36-3","P36-4"]],["T37","emergency.comms","Comunicaciones satelitales","Satellite communications",["P37-1","P37-2","P37-3"]],["T38","emergency.comms","Comunicación y alertas comunitarias","Community communications and alerts",["P38-1","P38-2","P38-3","P38-4"]],["T39","emergency.comms","Equipos informáticos","Computing equipment",["P39-1","P39-2","P39-3","P39-4","P39-5"]],["T40","emergency.comms","Redes y conectividad","Networking and connectivity",["P40-1","P40-2","P40-3","P40-4","P40-5","P40-6"]],["T41","emergency.comms","Equipos de apoyo tecnológico","Technology support equipment",["P41-1","P41-2","P41-3","P41-4","P41-5","P41-6"]],["T42","infrastructure.rebuild","Construcción y concreto","Construction and concrete",["P42-1","P42-2","P42-3","P42-4","P42-5"]],["T43","infrastructure.rebuild","Estructuras y acceso","Structures and access",["P43-1","P43-2","P43-3","P43-4","P43-5"]],["T44","infrastructure.rebuild","Reparación y reconstrucción","Repair and reconstruction",["P44-1","P44-2","P44-3","P44-4","P44-5"]],["T45","logistics.distribution","Elevación de mercancías","Cargo lifting",["P45-1","P45-2","P45-3","P45-4"]],["T46","logistics.distribution","Movilización de mercancías","Material handling",["P46-1","P46-2","P46-3","P46-4"]],["T47","logistics.distribution","Apoyo a carga y descarga","Loading and unloading support",["P47-1","P47-2","P47-3","P47-4"]],["T48","logistics.warehouses","Refrigeración","Refrigeration",["P48-1","P48-2","P48-3","P48-4"]],["T49","logistics.warehouses","Congelación","Freezing",["P49-1","P49-2","P49-3","P49-4"]],["T50","logistics.warehouses","Conservación portátil","Portable cold storage",["P50-1","P50-2","P50-3","P50-4"]],["T51","hygiene.clean","Limpieza y lavado","Cleaning and washing",["P51-1","P51-2","P51-3","P51-4","P51-5"]],["T52","hygiene.clean","Saneamiento e higiene","Sanitation and hygiene",["P52-1","P52-2","P52-3","P52-4","P52-5"]],["T53","hygiene.clean","Gestión de residuos","Waste management",["P53-1","P53-2","P53-3","P53-4"]],["T54","food.fresh","Cocción","Cooking",["P54-1","P54-2","P54-3","P54-4","P54-5","P54-6"]],["T55","food.fresh","Preparación de alimentos","Food preparation",["P55-1","P55-2","P55-3","P55-4","P55-5","P55-6"]],["T56","food.fresh","Conservación y distribución","Food holding and distribution",["P56-1","P56-2","P56-3","P56-4"]],["T57","shelter.temporary","Refugio temporal","Temporary shelter",["P57-1","P57-2","P57-3","P57-4","P57-5"]],["T58","shelter.sleep","Descanso y alojamiento","Bedding and accommodation",["P58-1","P58-2","P58-3","P58-4","P58-5","P58-6"]],["T59","shelter.repairs","Protección y acondicionamiento","Protection and shelter setup",["P59-1","P59-2","P59-3","P59-4","P59-5","P59-6"]],["T60","rescue.gear","Protección de cabeza, ojos y rostro","Head, eye and face protection",["P60-1","P60-2","P60-3","P60-4"]],["T61","rescue.gear","Protección respiratoria","Respiratory protection",["P61-1","P61-2","P61-3","P61-4"]],["T62","rescue.gear","Protección corporal y extremidades","Body and limb protection",["P62-1","P62-2","P62-3","P62-4","P62-5","P62-6"]],["T63","rescue.gear","Equipos de extinción","Fire suppression equipment",["P63-1","P63-2","P63-3","P63-4","P63-5"]],["T64","rescue.gear","Detección y prevención","Detection and prevention",["P64-1","P64-2","P64-3","P64-4","P64-5"]],["T65","rescue.gear","Equipamiento especializado","Specialized firefighting equipment",["P65-1","P65-2","P65-3","P65-4","P65-5"]],["T66","emergency.tools","Herramientas manuales","Hand tools",["P66-1","P66-2","P66-3","P66-4","P66-5","P66-6","P66-7","P66-8","P66-9","P66-10"]],["T67","emergency.tools","Herramientas eléctricas","Power tools",["P67-1","P67-2","P67-3","P67-4","P67-5","P67-6"]],["T68","emergency.tools","Herramientas de trabajo pesado","Heavy-duty tools",["P68-1","P68-2","P68-3","P68-4","P68-5","P68-6"]]]
+const groupFor=new Map(filterGroups.flatMap(g=>[g[0],...g[4]].map(id=>[id,g] as const)))
 const words=catalog as Record<string,string[]>
 const rulesMap=intakeRules.m as Record<string,Record<string,number>>
 const fieldsMap=intakeRules.f as unknown as [string,string,Record<string,string[]>][]
@@ -179,10 +183,78 @@ const menus:[string,string,number][]=[['cases',t('Casos activos','Active cases')
 
 const title=menus.find(m=>m[0]===view)?.[1]
 function panel(k:string,arr:Source[]){
-const prefix=sync&&['needs','offers'].includes(k)?'pair':k
-const controls=(['product','location','date','search']).map(field=>{const key=field==='date'||field==='search'?k+field:prefix+field
-return <label key={key}>{{product:lab('product'),location:lab('location'),date:t('Fecha UTC','UTC date'),search:t('Buscar','Search')}[field]}<input type={field==='date'?'date':'search'} value={filters[key]||''} onChange={e=>filter({...filters,[key]:e.target.value})}/></label>})
-const list=arr.filter(x=>clean([x.items?.map(prod).join(' '),x.help_type,x.title,belongs(x).map(l=>display(l.product)).join(' ')].join(' ')).includes(clean(filters[prefix+'product']||''))&&clean(loc(x)).includes(clean(filters[prefix+'location']||''))&&x.at_time.startsWith(filters[k+'date']||'')&&clean([x.ref,x.title,x.legacy,x.urgency,x.help_type,x.event_code,x.locations?.map(l=>l.urgency).join(' '),x.items?.map(amount).join(' ')].join(' ')).includes(clean(filters[k+'search']||'')))
+const paired=sync&&view==='home'&&['needs','offers'].includes(k)
+const pool=paired?[...pending,...freeOffers]:arr
+const locale=en?'en':'es'
+const value=(field:string)=>filters[k+field]||''
+const cat=value('category'),sub=value('sub'),type=value('type'),product=value('product')
+const byRecord=new Map<number,Line[]>()
+for(const l of lines)if(l.kind!=='STOCK'){const a=byRecord.get(l.intake)||[];a.push(l);byRecord.set(l.intake,a)}
+const catalogGroups=filterGroups.filter(([,s])=>(!cat||s.startsWith(cat+'.'))&&(!sub||s===sub))
+const options=(ids:string[],label:(id:string)=>string=display)=>Array.from(new Set(ids.filter(Boolean))).map(id=>[id,label(id)]).sort((a,b)=>a[1].localeCompare(b[1],locale))
+const labelRegion=new Intl.DisplayNames([locale],{type:'region'})
+const countryName=(s:string)=>/^[A-Z]{2}$/.test(s)?labelRegion.of(s)||s:s
+const places=(x:Source)=>x.locations?.length?x.locations:[{country:x.country||x.offer_country,region:x.region,city:x.city||x.place,municipality:undefined,id:'',urgency:x.urgency}]
+const allPlaces=pool.flatMap(places)
+const localPlaces=allPlaces.filter(a=>!value('country')||a.country===value('country'))
+const regions=localPlaces.filter(a=>!value('region')||a.region===value('region'))
+const cities=regions.filter(a=>!value('municipality')||a.municipality===value('municipality'))
+const update=(field:string,v:string)=>{
+ const next={...filters}
+ for(const key of paired&&sharedKeys.includes(field)?['needs','offers']:[k]){
+  next[key+field]=v
+  for(const child of childrenOf[field]||[])delete next[key+child]
+ }
+ filter(next)
+}
+const choiceMenu=(field:string,label:string,entries:string[][])=>{
+ const selected=value(field)
+ return <label key={field}>{label}<select name={k+'-'+field} value={selected} onChange={e=>update(field,e.target.value)}>
+ <option value="">{t('Todos','All')}</option>
+ {selected&&!entries.some(([id])=>id===selected)&&<option value={selected}>{t('Sin resultados','No results')}</option>}
+ {entries.map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></label>
+}
+const itemRows=(x:Source)=>{
+ const verified=byRecord.get(x.id)||[]
+ return (x.items||[]).flatMap((i,pos)=>{
+ const l=verified.find(r=>r.pos===pos)
+ if((k==='offers'||paired)&&x.kind==='CAPABILITY'&&l&&!available(l))return []
+ const g=groupFor.get(i.product||'')||groupFor.get(i.type||'')
+ const s=i.sub||g?.[1]||''
+ return [{i,l,s,c:i.category||s.split('.')[0],group:i.type||g?.[0]}]
+ })
+}
+const matchGroup=({c,s,group}:ReturnType<typeof itemRows>[number])=>(!cat||cat===c)&&(!sub||sub===s)&&(!type||type===group)
+const serviceCodes=type?[]:Object.keys(words).filter(s=>s.includes('.')&&s!=='unit.other'&&(!cat||s.startsWith(cat+'.'))&&(!sub||s===sub)&&!filterGroups.some(g=>g[1]===s))
+const codes=catalogGroups.filter(g=>!type||g[0]===type).flatMap(g=>g[4])
+const extras=pool.flatMap(x=>itemRows(x).filter(matchGroup).flatMap(({i,l})=>[i.product,l?.product].filter((id):id is string=>!!id&&!groupFor.has(id))))
+const urgencyKey=(u:string)=>({'urgency-01':'CRITICAL','urgency-02':'HIGH','urgency-03':'MODERATE'} as Values)[u]||u
+const urgencyName=(u:string)=>({CRITICAL:t('Crítica','Critical'),HIGH:t('Alta','High'),MODERATE:t('Moderada','Moderate'),'urgency-01':t('Crítica','Critical'),'urgency-02':t('Alta','High'),'urgency-03':t('Moderada','Moderate')} as Values)[u]||u
+const list=arr.filter(x=>{
+ if(value('reference')&&x.ref!==value('reference')||value('date')&&!x.at_time.startsWith(value('date'))||value('event')&&x.event_code!==value('event'))return false
+ const geo=sharedKeys.slice(4).some(value)||value('urgency')
+ const targets=geo?places(x).filter(a=>(!value('country')||a.country===value('country'))&&(!value('region')||a.region===value('region'))&&(!value('municipality')||a.municipality===value('municipality'))&&(!value('city')||a.city===value('city'))&&(!value('urgency')||urgencyKey(a.urgency||x.urgency||'')===value('urgency'))):places(x)
+ if(!targets.length)return false
+ if((cat||sub||type||product||value('area'))&&!itemRows(x).some(r=>matchGroup(r)&&(!value('area')||r.i.area===value('area'))&&(!product||r.s===product||r.i.product===product||r.l?.product===product)&&(!geo||!r.i.destinations?.length||targets.some(a=>r.i.destinations?.includes(a.id)))))return false
+ return !value('search')||clean([x.ref,x.title,x.legacy,x.urgency,x.help_type,x.event_code,loc(x),x.locations?.map(a=>a.urgency).join(' '),x.items?.map(i=>prod(i)+' '+amount(i)).join(' '),byRecord.get(x.id)?.map(l=>display(l.product)).join(' ')].join(' ')).includes(clean(value('search')))
+})
+const controls=<>
+{choiceMenu('category',lab('category'),options(Object.keys(words).filter(id=>id==='other'||Object.keys(words).some(s=>s.startsWith(id+'.')&&id!=='unit'))))}
+{choiceMenu('sub',lab('sub'),options(Object.keys(words).filter(id=>id.includes('.')&&id!=='unit.other'&&(!cat||id.startsWith(cat+'.')))))}
+{choiceMenu('type',t('Tipo de producto','Product type'),catalogGroups.map(g=>[g[0],en?g[3]:g[2]]))}
+{choiceMenu('product',lab('product'),options([...codes,...serviceCodes,...extras]))}
+{choiceMenu('country',t('País','Country'),options(allPlaces.map(a=>a.country||''),countryName))}
+{choiceMenu('region',t('Estado o región','State or region'),options(localPlaces.map(a=>a.region||''),s=>s))}
+{choiceMenu('municipality',t('Municipio','Municipality'),options(regions.map(a=>a.municipality||''),s=>s))}
+{choiceMenu('city',t('Ciudad o localidad','City or town'),options(cities.map(a=>a.city||''),s=>s))}
+{choiceMenu('date',t('Fecha UTC','UTC date'),Array.from(new Set(arr.map(x=>x.at_time.slice(0,10)))).sort().reverse().map(d=>[d,new Date(d+'T00:00:00Z').toLocaleDateString(locale,{timeZone:'UTC'})]))}
+{choiceMenu('reference',t('Referencia','Reference'),options(arr.map(x=>x.ref),s=>s))}
+{k==='offers'?choiceMenu('area',t('Modalidad','Type of help'),options(Object.keys(labels).filter(s=>s.startsWith('area-')))):<>
+{choiceMenu('event',t('Emergencia','Emergency'),options(Object.keys(words).filter(id=>id.startsWith('EM-'))))}
+{choiceMenu('urgency',lab('urgency'),options(arr.flatMap(x=>places(x).map(a=>urgencyKey(a.urgency||x.urgency||''))),urgencyName))}</>}
+<details><summary>{t('Buscar por texto (opcional)','Text search (optional)')}</summary><input aria-label={t('Buscar','Search')} type="search" value={value('search')} onChange={e=>update('search',e.target.value)}/></details>
+<button type="button" onClick={()=>filter(Object.fromEntries(Object.entries(filters).filter(([key])=>!key.startsWith(k)&&!(paired&&sharedKeys.some(s=>key==='needs'+s||key==='offers'+s)))))}>{t('Limpiar filtros','Clear filters')}</button>
+</>
 return <section><h2>{menus.find(m=>m[0]===k)?.[1]} · {list.length}</h2>{k==='needs'&&view==='needs'?<details open={arr.length>1}><summary>{t('Filtros','Filters')}</summary><div className="grid4">{controls}</div></details>:<div className="grid4">{controls}</div>}<div className="scroll">{list.map(x=>k==='needs'&&view==='needs'?<article key={x.id}>
 <small>{x.ref} · {date(x.at_time)}</small>
 <h3>{x.title||x.event_label||display(x.event_code)} · {loc(x)}</h3>
@@ -418,7 +490,7 @@ const tabs=<nav>{menus.map(([k,label,count])=><a key={k} href={'#'+k} style={{pa
 const caseList=(list:Case[])=>list.map(c=><article key={c.id}>{link('case-'+c.id,caseNo(c.id))} {src(c.source)?.title} · {src(c.source)?.ref}<p>{requestsFor(c.id).length} {t('necesidades','requests')} · {requestsFor(c.id).filter(x=>waiting(x)&&!x.items?.every((_,i)=>audit.some(a=>a.intake===x.id&&a.action==='confirm_source'&&Number(a.details.position)===i))).length} {t('por verificar','pending verification')}</p><p>{lines.filter(l=>l.case_id===c.id&&l.available>0).length} {t('líneas por asignar','items awaiting allocation')}</p></article>)
 function screen():ReactNode{
 switch(view){
-case 'home':return <>{tabs}<section>{link('compare',t('Comparar recursos · IA','Match resources · AI'))} {link('jobs',t('Despachos','Dispatches'))} {moves.filter(m=>m.stage==='travel').length} {t('en tránsito','in transit')} · {moves.filter(m=>m.extra>0&&!m.depot).length} {t('ingresos pendientes','pending deposits')}</section>{map}<label><input type="checkbox" checked={sync} onChange={()=>{filter({});setSync(!sync)}}/>{t('Vincular filtros de producto y ubicación','Link product and location filters')}</label><div className="pair">{panel('needs',pending)}{panel('offers',freeOffers)}</div></>
+case 'home':return <>{tabs}<section>{link('compare',t('Comparar recursos · IA','Match resources · AI'))} {link('jobs',t('Despachos','Dispatches'))} {moves.filter(m=>m.stage==='travel').length} {t('en tránsito','in transit')} · {moves.filter(m=>m.extra>0&&!m.depot).length} {t('ingresos pendientes','pending deposits')}</section>{map}<label><input type="checkbox" checked={sync} onChange={()=>{if(!sync){const next={...filters};const source=sharedKeys.some(key=>filters['needs'+key])?'needs':'offers';for(const key of sharedKeys)next['offers'+key]=next['needs'+key]=filters[source+key]||'';filter(next)}setSync(!sync)}}/>{t('Vincular producto y ubicación (prioridad a necesidades)','Link product and location (requests first)')}</label><div className="pair">{panel('needs',pending)}{panel('offers',freeOffers)}</div></>
 case 'map':return map
 case 'compare':return compare()
 case 'jobs':return <section>{moves.map(moveRow)}</section>
