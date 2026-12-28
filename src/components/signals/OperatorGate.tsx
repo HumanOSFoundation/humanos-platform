@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { getSignalsClient, type SignalsClient } from "@/lib/humanitarian-signals";
 
-type Operator = { db: SignalsClient; userId: string; assigned?: Assigned[] };
+type Operator = { db: SignalsClient; userId: string; general?:boolean; assigned?: Assigned[] };
 const OperatorContext = createContext<Operator | null>(null);
 
 export function useOperator() {
@@ -59,7 +59,9 @@ export default function OperatorGate({ children }: { children: ReactNode }) {
           }
           verified = id;
           setError("");
-          setOperator({ db, userId: id });
+          const rights=await fieldCall(db,{action:"access"}).catch(()=>null)
+          if(ticket!==revision)return
+          setOperator({ db, userId: id, general:rights?.[0]?.general===true });
         } catch {
           if (ticket === revision) setError("Unable to verify operator access. Please sign in again.");
         } finally {
@@ -134,7 +136,7 @@ export default function OperatorGate({ children }: { children: ReactNode }) {
 }
 
 type Assigned={id:number;title?:string;city?:string;country?:string;closed:boolean}
-type Update={id:string;cid:number;author_name:string;posted:string;body:string;files:string[]}
+type Update={by_admin?:boolean;author?:string;id:string;cid:number;author_name:string;posted:string;body:string;files:string[]}
 async function fieldCall(db:SignalsClient,p:Record<string,unknown>){
  const fn=db.rpc.bind(db) as unknown as (name:string,args:{p:Record<string,unknown>})=>Promise<{data:unknown;error:unknown}>
  const r=await fn('hos_field_updates',{p})
@@ -151,10 +153,10 @@ function Portal({cases,initialEs}:{cases:Assigned[];initialEs:boolean}){
  </section><FieldLog key={cid} cid={cid} en={!es} closed={c.closed}/></main>
 }
 export function FieldLog({cid,en,closed}:{cid:number;en:boolean;closed:boolean}){
- const {db,userId,assigned}=useOperator()
+ const {db,userId,assigned,general}=useOperator()
  const t=(es:string,eng:string)=>en?eng:es
  const [items,set]=useState<Update[]|null>(null),[failed,fail]=useState(false),[busy,wait]=useState(false),[msg,say]=useState(''),[tick,refresh]=useState(0)
- const canPost=!closed&&assigned?.some(c=>c.id===cid)
+ const canPost=!closed&&(general||assigned?.some(c=>c.id===cid))
  useEffect(()=>{
  let alive=true,seq=0
  const load=async()=>{let version=++seq
@@ -190,14 +192,49 @@ export function FieldLog({cid,en,closed}:{cid:number;en:boolean;closed:boolean})
  <button disabled={busy} onClick={()=>refresh(n=>n+1)}>{t('Actualizar bitácora','Refresh updates')}</button>
  {!canPost&&<small> · {t('Solo lectura','Read only')}</small>}
  {failed?<p role="alert">{t('No se pudo consultar la bitácora.','Could not load updates.')}</p>:!items?<p>…</p>:<>
+ {general&&canPost&&<p>{t("Publicarás como Administrador General","Posting as General Administrator")}</p>}
  {canPost&&<form onSubmit={post}><label>{t('Observaciones y novedades','Observations and updates')}<textarea name="body" required maxLength={4000} disabled={busy}/></label>
  <label>{t('Fotos y videos opcionales · Hasta 10 de 50 MB cada uno','Optional photos and videos · Up to 10 files, 50 MB each')}<input disabled={busy} type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,video/mp4,video/quicktime,video/webm"/></label>
  <p>{t('No incluyas datos personales ni médicos. Para corregir una entrada, agrega otra.','Omit personal and medical data. Add a new entry for corrections.')}</p>
  <button className="go" disabled={busy}>{busy?'…':t('Publicar actualización','Post update')}</button></form>}
  {!items.length&&<p>{t('Todavía no hay actualizaciones.','No updates yet.')}</p>}
- {items.map(x=><article key={x.id}><strong>{x.author_name}</strong> · {new Date(x.posted).toLocaleString(en?'en-US':'es',{timeZone:'UTC'})} UTC
+ {items.map(x=><article key={x.id}><strong>{x.by_admin?t('Administrador General','General Administrator'):x.author_name}</strong>{general&&<small> · {x.author}</small>} · {new Date(x.posted).toLocaleString(en?'en-US':'es',{timeZone:'UTC'})} UTC
  <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{x.body}</p>
  {x.files.map((v,i)=><button key={v} onClick={()=>void download(v)}>{t('Descargar','Download')} {i+1} · {v.split('.').pop()}</button>)}
  <small style={{display:'block',overflowWrap:'anywhere'}}>HOS-CAS-{String(cid).padStart(6,'0')} · {x.id}</small></article>)}</>}
  {msg&&<p role="status">{msg}</p>}</section>
+}
+
+type Person={uid:string;email:string;role:string;assigned:number[]}
+export function AccessPanel({en,cases}:{en:boolean;cases:{id:number;closed:boolean}[]}){
+ const {db,general}=useOperator()
+ const t=(a:string,b:string)=>en?b:a
+ const [people,list]=useState<Person[]>([]),[message,show]=useState(''),[busy,wait]=useState(false),[selected,pick]=useState(''),[action,choose]=useState('')
+ if(!general)return null
+ const user=people.find(x=>x.uid===selected)
+ const label:Record<string,string>={admin:t('Administrador General','General Administrator'),none:t('Sin acceso','No access'),operator:t('Operador','Operator'),ambassador:t('Embajador','Ambassador'),assign:t('Asignar caso','Assign case'),remove:t('Retirar caso','Unassign case'),disable:t('Revocar acceso al Centro','Revoke Center access')}
+ const options=user?.role==='none'?['operator','ambassador']:user?.role==='ambassador'?['assign','remove','disable']:user?.role==='operator'?['disable']:[]
+ async function run(form?:HTMLFormElement){
+ if(busy)return
+ wait(true);show('')
+ try{
+ const args=form?{...Object.fromEntries(new FormData(form)),uid:selected,action}:{action:'users'}
+ const result=await fieldCall(db,args)
+ list(result);pick('');choose('')
+ if(form)show(t('Permisos actualizados y registrados.','Permissions updated and logged.'))
+ }catch{show(t('No se pudo confirmar. Actualiza la lista.','Unable to confirm. Refresh the list.'))}finally{wait(false)}
+ }
+ return <details className="action" onToggle={e=>{if(e.currentTarget.open)void run()}}><summary>{label.admin} · {t('Usuarios y permisos','Users and permissions')}</summary>
+ <p>{t('Cuentas con correo confirmado. Los cambios se aplican al Centro de operaciones.','Accounts with verified email. Changes apply to the Operations Center.')}</p>
+ <button disabled={busy} onClick={()=>void run()}>{t('Actualizar lista','Refresh list')}</button>
+ <label>{t('Cuenta','Account')}<select disabled={busy} value={selected} onChange={e=>{pick(e.target.value);choose('');show('')}}><option value="">—</option>{people.map(x=><option key={x.uid} value={x.uid}>{x.email} · {label[x.role]}</option>)}</select></label>
+ {user&&user.role==='ambassador'&&<p>{t('Casos asignados','Assigned cases')} · {user.assigned.map(c=>'HOS-CAS-'+String(c).padStart(6,'0')).join(', ')||'—'}</p>}
+ {!!options.length&&<label>{t('Acción','Action')}<select disabled={busy} value={action} onChange={e=>choose(e.target.value)}><option value="">—</option>{options.map(k=><option value={k} key={k}>{label[k]}</option>)}</select></label>}
+ {user&&action&&<form key={selected+action} onSubmit={e=>{e.preventDefault();void run(e.currentTarget)}}>
+ {action==='ambassador'&&<label>{t('Nombre del embajador','Ambassador name')}<input name="name" required maxLength={80}/></label>}
+ {['assign','remove'].includes(action)&&<label>{t('Caso','Case')}<select required name="cid" defaultValue=""><option value="">—</option>{cases.filter(c=>action==='remove'?user.assigned.includes(c.id):!c.closed&&!user.assigned.includes(c.id)).map(c=><option key={c.id} value={c.id}>HOS-CAS-{String(c.id).padStart(6,'0')}</option>)}</select></label>}
+ <label>{t('Motivo','Reason')}<textarea name="reason" maxLength={500} required/></label>
+ <label><input type="checkbox" required/>{t('Confirmo el cambio para','Confirm change for')} {user.email} · {label[action]}</label>
+ <button disabled={busy} className="go">{t('Guardar cambio','Save change')}</button></form>}
+ {message&&<p role="status">{message}</p>}</details>
 }

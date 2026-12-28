@@ -1,6 +1,6 @@
 "use client"
 import {useState,useEffect,useRef,type FormEvent,type ReactNode} from 'react'
-import {useOperator,FieldLog} from '@/components/signals/OperatorGate'
+import {useOperator,FieldLog,AccessPanel} from '@/components/signals/OperatorGate'
 import SignalMedia from '@/components/signals/SignalMedia'
 import type {SignalMediaFile} from '@/lib/humanitarian-signals'
 import intakeRules from './verification-fields.json'
@@ -481,7 +481,7 @@ function caseLocations(c:Case){
 const caseList=(list:Case[])=>list.map(c=><article key={c.id}>{link('case-'+c.id,caseNo(c.id))} {src(c.source)?.title} · {src(c.source)?.ref}{!c.closed&&<> · {caseLocations(c)}</>}<p>{requestsFor(c.id).length} {t('necesidades','requests')} · {requestsFor(c.id).filter(x=>waiting(x)&&!x.items?.every((_,i)=>audit.some(a=>a.intake===x.id&&a.action==='confirm_source'&&Number(a.details.position)===i))).length} {t('por verificar','pending verification')}</p><p>{lines.filter(l=>l.case_id===c.id&&l.available>0).length} {t('líneas por asignar','items awaiting allocation')}</p></article>)
 function screen():ReactNode{
 switch(view){
-case 'home':return <>{tabs}<section>{link('compare','HumanOS AI')} {link('jobs',t('Despachos','Dispatches'))} {moves.filter(m=>m.stage==='travel').length} {t('en tránsito','in transit')} · {moves.filter(m=>m.extra>0&&!m.depot).length} {t('ingresos pendientes','pending deposits')}</section>{map}<label><input type="checkbox" checked={sync} onChange={()=>{if(!sync){const next={...filters};const source=sharedKeys.some(key=>filters['needs'+key])?'needs':'offers';for(const key of sharedKeys)next['offers'+key]=next['needs'+key]=filters[source+key]||'';filter(next)}setSync(!sync)}}/>{t('Vincular producto y ubicación (prioridad a necesidades)','Link product and location (requests first)')}</label><div className="pair">{panel('needs',pending)}{panel('offers',freeOffers)}</div></>
+case 'home':return <>{tabs}<AccessPanel en={en} cases={cases}/><section>{link('compare','HumanOS AI')} {link('jobs',t('Despachos','Dispatches'))} {moves.filter(m=>m.stage==='travel').length} {t('en tránsito','in transit')} · {moves.filter(m=>m.extra>0&&!m.depot).length} {t('ingresos pendientes','pending deposits')}</section>{map}<label><input type="checkbox" checked={sync} onChange={()=>{if(!sync){const next={...filters};const source=sharedKeys.some(key=>filters['needs'+key])?'needs':'offers';for(const key of sharedKeys)next['offers'+key]=next['needs'+key]=filters[source+key]||'';filter(next)}setSync(!sync)}}/>{t('Vincular producto y ubicación (prioridad a necesidades)','Link product and location (requests first)')}</label><div className="pair">{panel('needs',pending)}{panel('offers',freeOffers)}</div></>
 case 'map':return map
 case 'compare':return <Intelligence board={board} en={en} display={display} loc={loc}/>
 case 'jobs':return <section>{moves.map(moveRow)}</section>
