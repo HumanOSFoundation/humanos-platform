@@ -1,6 +1,6 @@
 "use client"
 import {useState,useEffect,useRef,type FormEvent,type ReactNode} from 'react'
-import {useOperator} from '@/components/signals/OperatorGate'
+import {useOperator,FieldLog} from '@/components/signals/OperatorGate'
 import SignalMedia from '@/components/signals/SignalMedia'
 import type {SignalMediaFile} from '@/lib/humanitarian-signals'
 import intakeRules from './verification-fields.json'
@@ -448,7 +448,7 @@ return <><section><h2>{caseNo(c.id)} · {src(c.source)?.title} · {c.closed?t('C
 <h3>{t('Necesidades del caso','Case requests')} · {requestsFor(c.id).length}</h3>{requestsFor(c.id).map(x=><article key={x.id}>{rr(x)} · {statusText(x)} · {loc(x)}{requested(x)}{!c.closed&&matchLink(x)}</article>)}
 <p>{t('Líneas con faltantes','Items awaiting allocation')} · {group.filter(l=>l.available>0).length}　{t('Completadas','Completed')} · {group.filter(l=>l.received===l.qty).length}</p>
 {group.map(l=><div key={l.id}>{openDetail('record-'+l.intake,t('Ver necesidad','View request')+' · '+src(l.intake)?.ref)}{linePanel(l)}</div>)}
-{!c.closed&&<>{link('needs',t('Vincular necesidades','Link requests'))}{form('note',{caseId:id})}{!requestsFor(c.id).some(waiting)&&!!group.length&&group.every(l=>l.received===l.qty)&&form('close',{caseId:id})}</>}</section>{log(audit.filter(a=>a.case_id===id||a.intake===c.source||group.some(l=>l.intake===a.intake)))}</>}
+{!c.closed&&<>{link('needs',t('Vincular necesidades','Link requests'))}{form('note',{caseId:id})}{!requestsFor(c.id).some(waiting)&&!!group.length&&group.every(l=>l.received===l.qty)&&form('close',{caseId:id})}</>}</section><FieldLog key={c.id} cid={c.id} en={en} closed={c.closed}/>{log(audit.filter(a=>a.case_id===id||a.intake===c.source||group.some(l=>l.intake===a.intake)))}</>}
 const pending=needs.filter(x=>!linked(x)),active=cases.filter(c=>!c.closed)
 const pins=needs.flatMap(x=>(x.locations||[]).flatMap(loc=>{
 const v=loc.gps||loc.approximate

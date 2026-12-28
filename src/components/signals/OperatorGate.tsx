@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { getSignalsClient, type SignalsClient } from "@/lib/humanitarian-signals";
 
-type Operator = { db: SignalsClient; userId: string };
+type Operator = { db: SignalsClient; userId: string; assigned?: Assigned[] };
 const OperatorContext = createContext<Operator | null>(null);
 
 export function useOperator() {
@@ -49,7 +49,12 @@ export default function OperatorGate({ children }: { children: ReactNode }) {
           const check = await db.rpc("humanos_list_operations_inbox", { p_offset: 0, p_limit: 1 }).select("reference");
           if (ticket !== revision) return;
           if (check.error) {
-            if (check.error.code === "42501") await db.auth.signOut({ scope: "local" });
+            if (check.error.code === "42501") {
+              const assigned=await fieldCall(db,{action:'cases'}).catch(()=>null)
+              if(ticket!==revision)return
+              if(assigned?.length){verified=id;setError("");setOperator({db,userId:id,assigned});return}
+              await db.auth.signOut({scope:"local"})
+            }
             throw new Error("Operator access unavailable");
           }
           verified = id;
@@ -104,13 +109,13 @@ export default function OperatorGate({ children }: { children: ReactNode }) {
   }
 
   if (checking) return <main className="min-h-screen bg-[#071827] p-5 text-slate-50">{es?"Verificando acceso…":"Checking access…"}</main>;
-  if (operator) return <OperatorContext.Provider key={operator.userId} value={operator}>{children}</OperatorContext.Provider>;
+  if (operator) return <OperatorContext.Provider key={operator.userId} value={operator}>{operator.assigned?<Portal cases={operator.assigned} initialEs={es}/>:children}</OperatorContext.Provider>;
   return (
     <main className="grid min-h-screen place-items-center bg-[#071827] p-5 text-slate-50">
       <section className="w-full max-w-md rounded-2xl border border-[#315469] bg-[#0d2639] p-7">
         <p className="font-semibold text-teal-200">HumanOS™</p><button type="button" onClick={()=>{localStorage.setItem("hos-locale",es?"en":"es");setEs(!es)}}>{es?"English":"Español"}</button>
         <h1 className="mt-2 text-2xl font-semibold">{es?"Centro de operaciones":"Operations Center"}</h1>
-        <p className="mt-2 text-sm text-slate-300">{es?"Ingresa con tu cuenta de operador de HumanOS.":"Sign in with your HumanOS operator account."}</p>
+        <p className="mt-2 text-sm text-slate-300">{es?"Ingresa con tu cuenta de HumanOS.":"Sign in with your HumanOS account."}</p>
         <form method="post" onSubmit={signIn} className="mt-6 grid gap-4">
           <label className="grid gap-1 text-sm">{es?"Correo electrónico":"Email"}
             <input className="rounded-lg border border-[#315469] bg-[#071827] p-3" name="email" type="email" autoComplete="username" required />
@@ -126,4 +131,73 @@ export default function OperatorGate({ children }: { children: ReactNode }) {
       </section>
     </main>
   );
+}
+
+type Assigned={id:number;title?:string;city?:string;country?:string;closed:boolean}
+type Update={id:string;cid:number;author_name:string;posted:string;body:string;files:string[]}
+async function fieldCall(db:SignalsClient,p:Record<string,unknown>){
+ const fn=db.rpc.bind(db) as unknown as (name:string,args:{p:Record<string,unknown>})=>Promise<{data:unknown;error:unknown}>
+ const r=await fn('hos_field_updates',{p})
+ if(r.error||!Array.isArray(r.data))throw Error()
+ return r.data
+}
+function Portal({cases,initialEs}:{cases:Assigned[];initialEs:boolean}){
+ const {db}=useOperator()
+ const [es,setEs]=useState(initialEs),[cid,select]=useState(cases[0].id)
+ const c=cases.find(x=>x.id===cid)!
+ return <main className="ops"><header><h1>{es?'Portal del embajador':'Ambassador portal'}</h1><button onClick={()=>setEs(!es)}>{es?'English':'Español'}</button><button onClick={()=>void db.auth.signOut({scope:'local'})}>{es?'Salir':'Sign out'}</button></header>
+ <section><label>{es?'Mis casos asignados':'My assigned cases'}<select value={cid} onChange={e=>select(Number(e.target.value))}>{cases.map(x=><option key={x.id} value={x.id}>HOS-CAS-{String(x.id).padStart(6,'0')} · {x.title} · {x.city} {x.country}</option>)}</select></label>
+ <p>{c.closed?(es?'Cerrado':'Closed'):(es?'Activo':'Active')} · {es?'Información del caso en modo de lectura':'Read-only case information'}</p>
+ </section><FieldLog key={cid} cid={cid} en={!es} closed={c.closed}/></main>
+}
+export function FieldLog({cid,en,closed}:{cid:number;en:boolean;closed:boolean}){
+ const {db,userId,assigned}=useOperator()
+ const t=(es:string,eng:string)=>en?eng:es
+ const [items,set]=useState<Update[]|null>(null),[failed,fail]=useState(false),[busy,wait]=useState(false),[msg,say]=useState(''),[tick,refresh]=useState(0)
+ const canPost=!closed&&assigned?.some(c=>c.id===cid)
+ useEffect(()=>{
+ let alive=true,seq=0
+ const load=async()=>{let version=++seq
+ try{const data=await fieldCall(db,{action:'read',cid});if(alive&&version===seq){set(data);fail(false)}}catch{if(alive&&version===seq){fail(true);set(null)}}}
+ void load();const timer=setInterval(load,60000)
+ return ()=>{alive=false;clearInterval(timer)}
+ },[db,cid,tick,busy])
+ async function download(path:string){
+ const {data,error}=await db.storage.from('hos-field').download(path)
+ if(error||!data){say(t('Evidencia no disponible','Evidence unavailable'));return}
+ const url=URL.createObjectURL(data),a=document.createElement('a')
+ a.href=url;a.download='HumanOS-'+path.split('/').pop();a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
+ }
+ async function post(e:FormEvent<HTMLFormElement>){
+ e.preventDefault();if(busy||!canPost)return
+ const f=e.currentTarget,d=new FormData(f),body=String(d.get('body')||'').trim()
+ const media=Array.from(f.querySelector('input')!.files||[])
+ const formats:Record<string,string>={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/heic':'heic','video/mp4':'mp4','video/quicktime':'mov','video/webm':'webm'}
+ if(!body||media.length>10||media.some(x=>!formats[x.type]||!x.size||x.size>52428800)){say(t('Revisa el texto y los archivos.','Check the text and files.'));return}
+ wait(true);say('')
+ try{const files:string[]=[]
+ for(const x of media){
+ const path=cid+'/'+userId+'/'+crypto.randomUUID()+'.'+formats[x.type]
+ const r=await db.storage.from('hos-field').upload(path,x,{upsert:false})
+ if(r.error)throw Error()
+ files.push(path)
+ }
+ const result=await fieldCall(db,{action:'post',cid,body,files,token:crypto.randomUUID()})
+ set(result);f.reset();say(t('Actualización registrada','Update recorded'))
+ }catch{say(t('No se pudo confirmar. Actualiza la bitácora antes de reintentar.','Unable to confirm. Refresh before retrying.'))}finally{wait(false)}
+ }
+ return <section><h2>{t('Bitácora del embajador','Ambassador updates')} · {items?.length??'—'}</h2>
+ <button disabled={busy} onClick={()=>refresh(n=>n+1)}>{t('Actualizar bitácora','Refresh updates')}</button>
+ {!canPost&&<small> · {t('Solo lectura','Read only')}</small>}
+ {failed?<p role="alert">{t('No se pudo consultar la bitácora.','Could not load updates.')}</p>:!items?<p>…</p>:<>
+ {canPost&&<form onSubmit={post}><label>{t('Observaciones y novedades','Observations and updates')}<textarea name="body" required maxLength={4000} disabled={busy}/></label>
+ <label>{t('Fotos y videos opcionales · Hasta 10 de 50 MB cada uno','Optional photos and videos · Up to 10 files, 50 MB each')}<input disabled={busy} type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,video/mp4,video/quicktime,video/webm"/></label>
+ <p>{t('No incluyas datos personales ni médicos. Para corregir una entrada, agrega otra.','Omit personal and medical data. Add a new entry for corrections.')}</p>
+ <button className="go" disabled={busy}>{busy?'…':t('Publicar actualización','Post update')}</button></form>}
+ {!items.length&&<p>{t('Todavía no hay actualizaciones.','No updates yet.')}</p>}
+ {items.map(x=><article key={x.id}><strong>{x.author_name}</strong> · {new Date(x.posted).toLocaleString(en?'en-US':'es',{timeZone:'UTC'})} UTC
+ <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{x.body}</p>
+ {x.files.map((v,i)=><button key={v} onClick={()=>void download(v)}>{t('Descargar','Download')} {i+1} · {v.split('.').pop()}</button>)}
+ <small style={{display:'block',overflowWrap:'anywhere'}}>HOS-CAS-{String(cid).padStart(6,'0')} · {x.id}</small></article>)}</>}
+ {msg&&<p role="status">{msg}</p>}</section>
 }
