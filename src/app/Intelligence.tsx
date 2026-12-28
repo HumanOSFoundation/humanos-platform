@@ -163,6 +163,33 @@ export default function Intelligence({board,en,display,loc}:{board:Board;en:bool
  {c&&!closed.has(c)&&link('match-'+s.id,t('Comparar ofertas','Compare offers'))}</>)
  }
 
+ const outstandingLabel=t('Necesidades por cubrir','Outstanding Needs')
+ const priority=(s:Source)=>{
+ const values=[s.urgency,...(s.locations||[]).map(l=>l.urgency)]
+ return [['CRITICAL','urgency-01'],['HIGH','urgency-02'],['MODERATE','urgency-03']].findIndex(group=>values.some(u=>group.includes(u||'')))
+ }
+ const outstanding=sources.filter(s=>{
+ if(s.kind!=='NEED'||!active(s))return false
+ const ls=verified.get(s.id)||[]
+ return !ls.length||ls.some(l=>l.available>0)||s.items?.some((_,i)=>!ls.some(l=>l.pos===i))
+ })
+ if(kind==='outstanding'){
+ for(const level of [0,1,2,-1]){
+ const group=outstanding.filter(s=>priority(s)===level).sort((a,b)=>a.at_time.localeCompare(b.at_time))
+ if(!group.length)continue
+ const label=[t('Crítica','Critical'),t('Alta','High'),t('Moderada','Moderate')][level]||t('Urgencia sin confirmar','Unconfirmed urgency')
+ results.push(<h3 key={'level'+level}>{label} · {group.length}</h3>)
+ for(const s of group){
+ const ls=verified.get(s.id)||[], c=attached.get(s.id)
+ const partial=ls.some(l=>l.qty>l.available)
+ const title=partial?t('Cobertura parcial','Partially allocated'):ls.length?t('Sin asignación','Unallocated'):t('Pendiente de verificación','Pending verification')
+ row(title+' · '+loc(s),<>{ref(s.id)} {c&&caseLink(c)} <small>{date(s.at_time)}</small>
+ {ls.filter(l=>l.available>0).map(l=><p key={l.id}>{display(l.product)} · {t('Solicitado','Requested')} {l.qty} · {t('Asignado','Allocated')} {l.qty-l.available} · <strong>{t('Faltan','Outstanding')} {l.available} {display(l.unit)}</strong></p>)}
+ {s.items?.map((i,j)=>ls.some(l=>l.pos===j)?null:<p key={j}>{display(i.product||i.sub||i.category||i.area)} · {t('Cantidad por verificar','Quantity to verify')}</p>)}
+ {c&&link('match-'+s.id,t('Comparar ofertas','Compare offers'))}</>)
+ }
+ }
+ }
  const watch=kind==='alerts',overview=kind==='overview'
  if(kind==='archive')for(const s of archive.filter(x=>(!products.length||products.some(id=>words[id]?.some(w=>clean(x.title||x.help_type||'').includes(clean(w)))))&&(!refQuery||clean(x.ref)===refQuery)&&(!since||Date.parse(x.at_time)>=since)))row(s.title||s.help_type||s.ref,<>{link('record-'+s.id,s.ref)} {date(s.at_time)}</>)
  if(watch)for(const s of needs.filter(active)){
@@ -246,7 +273,7 @@ export default function Intelligence({board,en,display,loc}:{board:Board;en:bool
  const internal=!!current.plan&&!plan.externalOnly
  return <section className="ai"><h2>HumanOS AI</h2><p>{t('Consulta operaciones, compara recursos o investiga fuentes públicas. Solo lectura.','Explore operations, compare resources or research public sources. Read only.')}</p>
  {watchData&&<details className="monitor" open><summary>{t('Revisión automática cada 15 min','Automatic review every 15 min')} · {date(String(watchData.checked))}</summary>
- <div className="grid4">{[['critical',t('Críticas por cubrir','Critical needs')],['overdue',t('Envíos demorados','Late shipments')],['pending_receipts',t('Recepciones pendientes','Pending receipts')],['expiring',t('Vencen en 7 días','Expiring in 7 days')],['unposted',t('Ingresos pendientes','Pending deposits')],['candidates',t('Posibles cruces','Possible matches')],['similar_groups',t('Grupos similares','Similar groups')]].map(([key,label])=><button key={key} disabled={busy} onClick={()=>add({query:label,plan:{...blank,kind:key==='similar_groups'?'duplicates':key==='candidates'?'match':'alerts'}})}>{label} · <b>{watchData[key]}</b></button>)}</div></details>}
+ <div className="grid4">{[['outstanding',outstandingLabel],['overdue',t('Envíos demorados','Late shipments')],['pending_receipts',t('Recepciones pendientes','Pending receipts')],['expiring',t('Vencen en 7 días','Expiring in 7 days')],['unposted',t('Ingresos pendientes','Pending deposits')],['candidates',t('Posibles cruces','Possible matches')],['similar_groups',t('Grupos similares','Similar groups')]].map(([key,label])=><button key={key} disabled={busy} onClick={()=>add({query:label,plan:{...blank,kind:key==='outstanding'?'outstanding':key==='similar_groups'?'duplicates':key==='candidates'?'match':'alerts'}})}>{label} · <b>{key==='outstanding'?outstanding.length:watchData[key]}</b></button>)}</div></details>}
  <div className="modes">{[['auto',t('Automático','Automatic')],['inside',t('Centro de operaciones','Operations Center')],['web',t('Internet','Web')]].map(([k,l])=><button key={k} disabled={busy} aria-pressed={mode===k} onClick={()=>setMode(k)}>{l}</button>)}</div>
  <form onSubmit={e=>{e.preventDefault();void run()}}><label>{t('Pregunta sin nombres, direcciones ni datos privados. La consulta se procesa con OpenAI.','No names, addresses or private details. OpenAI processes your question.')}
  <textarea maxLength={800} required rows={2} disabled={busy} value={query} onChange={e=>ask(e.target.value)} placeholder={t('¿Qué tenemos de refugios? ¿Qué entregas están pendientes?','What shelter resources do we have? Which deliveries are pending?')}/></label>
@@ -260,10 +287,10 @@ export default function Intelligence({board,en,display,loc}:{board:Board;en:bool
  {current.query&&<h2>{current.query}</h2>}
  {current.offline&&<p role="status">{t('IA remota no disponible. Solo se aplican coincidencias locales básicas.','Remote AI unavailable. Only basic local matches applied.')}</p>}
  {internal&&<><h3>{t('Registros de HumanOS','HumanOS records')} · {date(board.at)}</h3>
- <p>{[menu.find(([k])=>k===kind)?.[1]||kinds[kind]||display(kind),...ids.map(k=>display(k)),place,status!=='all'&&statuses[status],plan.days>0&&plan.days+' '+t('días','days'),plan.hours>0&&plan.hours+' h'].filter(Boolean).join(' · ')}</p>
+ <p>{[kind==='outstanding'?t('Por urgencia','By urgency'):menu.find(([k])=>k===kind)?.[1]||kinds[kind]||display(kind),...ids.map(k=>display(k)),place,status!=='all'&&statuses[status],plan.days>0&&plan.days+' '+t('días','days'),plan.hours>0&&plan.hours+' h'].filter(Boolean).join(' · ')}</p>
  {plan.unknown?<p>{t('Recurso no identificado. Prueba otra categoría o referencia.','Unknown resource. Try another category or reference.')}</p>:<>
  {(overview||kind==='report'||kind==='match')&&statistics}
- <p>{t('Resultados','Results')} · {results.length}</p>
+ <p>{t('Resultados','Results')} · {kind==='outstanding'?outstanding.length:results.length}</p>
  {!results.length&&<p>{t('Sin resultados para estos filtros. Prueba el resumen general.','No results for these filters. Try the overview.')}</p>}
  {results.slice(0,limit)}{results.length>limit&&<button onClick={()=>setLimit(limit+30)}>{t('Ver más','Show more')}</button>}</>}</>}
  {current.webError&&<p role="status">{t('No se obtuvo una respuesta pública con fuentes. Prueba Internet con una consulta pública independiente.','No sourced public response available. Try a standalone public question in Web mode.')}</p>}
