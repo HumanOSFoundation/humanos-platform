@@ -136,7 +136,7 @@ export default function OperatorGate({ children }: { children: ReactNode }) {
 }
 
 type Assigned={id:number;title?:string;city?:string;country?:string;closed:boolean}
-type Update={by_admin?:boolean;author?:string;id:string;cid:number;author_name:string;posted:string;body:string;files:string[]}
+type Update={after_close?:boolean;by_admin?:boolean;author?:string;id:string;cid:number;author_name:string;posted:string;body:string;files:string[]}
 async function fieldCall(db:SignalsClient,p:Record<string,unknown>){
  const fn=db.rpc.bind(db) as unknown as (name:string,args:{p:Record<string,unknown>})=>Promise<{data:unknown;error:unknown}>
  const r=await fn('hos_field_updates',{p})
@@ -156,7 +156,8 @@ export function FieldLog({cid,en,closed}:{cid:number;en:boolean;closed:boolean})
  const {db,userId,assigned,general}=useOperator()
  const t=(es:string,eng:string)=>en?eng:es
  const [items,set]=useState<Update[]|null>(null),[failed,fail]=useState(false),[busy,wait]=useState(false),[msg,say]=useState(''),[tick,refresh]=useState(0)
- const canPost=!closed&&(general||assigned?.some(c=>c.id===cid))
+ const canPost=general||assigned?.some(c=>c.id===cid)
+ const afterLabel=t('Actualización posterior al cierre','Post-closure update')
  useEffect(()=>{
  let alive=true,seq=0
  const load=async()=>{let version=++seq
@@ -193,12 +194,13 @@ export function FieldLog({cid,en,closed}:{cid:number;en:boolean;closed:boolean})
  {!canPost&&<small> · {t('Solo lectura','Read only')}</small>}
  {failed?<p role="alert">{t('No se pudo consultar la bitácora.','Could not load updates.')}</p>:!items?<p>…</p>:<>
  {general&&canPost&&<p>{t("Publicarás como Administrador General","Posting as General Administrator")}</p>}
+ {closed&&canPost&&<p><strong>{afterLabel}</strong> · {t('El caso seguirá cerrado. Solo se agregará una entrada a la bitácora.','The case will remain closed. Only a journal entry will be added.')}</p>}
  {canPost&&<form onSubmit={post}><label>{t('Observaciones y novedades','Observations and updates')}<textarea name="body" required maxLength={4000} disabled={busy}/></label>
  <label>{t('Fotos y videos opcionales · Hasta 10 de 50 MB cada uno','Optional photos and videos · Up to 10 files, 50 MB each')}<input disabled={busy} type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,video/mp4,video/quicktime,video/webm"/></label>
  <p>{t('No incluyas datos personales ni médicos. Para corregir una entrada, agrega otra.','Omit personal and medical data. Add a new entry for corrections.')}</p>
  <button className="go" disabled={busy}>{busy?'…':t('Publicar actualización','Post update')}</button></form>}
  {!items.length&&<p>{t('Todavía no hay actualizaciones.','No updates yet.')}</p>}
- {items.map(x=><article key={x.id}><strong>{x.by_admin?t('Administrador General','General Administrator'):x.author_name}</strong>{general&&<small> · {x.author}</small>} · {new Date(x.posted).toLocaleString(en?'en-US':'es',{timeZone:'UTC'})} UTC
+ {items.map(x=><article key={x.id}>{x.after_close&&<p><strong>{afterLabel}</strong></p>}<strong>{x.by_admin?t('Administrador General','General Administrator'):x.author_name}</strong>{general&&<small> · {x.author}</small>} · {new Date(x.posted).toLocaleString(en?'en-US':'es',{timeZone:'UTC'})} UTC
  <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{x.body}</p>
  {x.files.map((v,i)=><button key={v} onClick={()=>void download(v)}>{t('Descargar','Download')} {i+1} · {v.split('.').pop()}</button>)}
  <small style={{display:'block',overflowWrap:'anywhere'}}>HOS-CAS-{String(cid).padStart(6,'0')} · {x.id}</small></article>)}</>}
