@@ -5,6 +5,7 @@ import SignalMedia from '@/components/signals/SignalMedia'
 import type {SignalMediaFile} from '@/lib/humanitarian-signals'
 import intakeRules from './verification-fields.json'
 import catalog from './ops-catalog.json'
+import Intelligence from './Intelligence'
 import './ops.css'
 type Values=Record<string,string>
 type Item={type?:string;request?:string;persons?:(number|null)[];category?:string;sub?:string;product?:string;unit?:string;area?:string;range?:number[];declared?:number;estimate?:string;shared?:boolean;destinations?:string[]}
@@ -58,14 +59,14 @@ return <><details open={expanded} onToggle={e=>expand(e.currentTarget.open)}><su
 }
 export default function Home(){
 const {db,userId}=useOperator(),rpc=db.rpc.bind(db) as unknown as Rpc
-const [en,language]=useState(false),[route,setRoute]=useState('home'),[data,setData]=useState<Board>(),[error,fail]=useState(''),[busy,wait]=useState(false),[notice,notify]=useState(''),[sync,setSync]=useState(false),[filters,filter]=useState<Values>({}),[detail,show]=useState<unknown>(),[media,files]=useState<SignalMediaFile[]|null>(),[query,ask]=useState(''),[ai,setAI]=useState<string[]>(),[aiStatus,tell]=useState(''),[choice,pick]=useState<Values>({})
+const [en,language]=useState(false),[route,setRoute]=useState('home'),[data,setData]=useState<Board>(),[error,fail]=useState(''),[busy,wait]=useState(false),[notice,notify]=useState(''),[sync,setSync]=useState(false),[filters,filter]=useState<Values>({}),[detail,show]=useState<unknown>(),[media,files]=useState<SignalMediaFile[]|null>(),[choice,pick]=useState<Values>({})
 const sending=useRef(false),seq=useRef(0),channel=useRef<BroadcastChannel|null>(null)
 const t=(es:string,eng:string)=>en?eng:es
 const lab=(id?:string)=>id&&Object.hasOwn(labels,id)?labels[id][+en]:id||'—'
 const name=(id?:string)=>id&&Object.hasOwn(words,id)?words[id][+en]+' · '+id:lab(id)
 const date=(s:string)=>new Date(s).toLocaleString(en?'en-US':'es-VE',{timeZone:'UTC'})+' UTC'
-async function reload(){const v=++seq.current;try{const res=await rpc('hos_operations_v3',{p:{action:'read'}});if(res.error)throw Error();if(v===seq.current){setData(res.data as Board);fail('');notify('');setAI(undefined);tell('')}}catch{if(v===seq.current)fail('READ')}}
-useEffect(()=>{const nav=()=>{setRoute(location.hash.slice(1)||'home');show(undefined);files(undefined);filter({});pick({});setAI(undefined);tell('');window.scrollTo(0,0)}
+async function reload(){const v=++seq.current;try{const res=await rpc('hos_operations_v3',{p:{action:'read'}});if(res.error)throw Error();if(v===seq.current){setData(res.data as Board);fail('');notify('')}}catch{if(v===seq.current)fail('READ')}}
+useEffect(()=>{const nav=()=>{setRoute(location.hash.slice(1)||'home');show(undefined);files(undefined);filter({});pick({});window.scrollTo(0,0)}
 nav();language(localStorage.getItem('hos-locale')!=='es');void reload()
 const refresh=()=>{if(!sending.current){if(!document.querySelector('.ops form[data-dirty]'))void reload()}}
 if('BroadcastChannel' in window){channel.current=new BroadcastChannel('hos-live');channel.current.onmessage=()=>{if(document.querySelector('.ops form[data-dirty]'))notify('stale');else refresh()}}
@@ -121,7 +122,6 @@ return <><small>{t('Respuestas en el idioma del formulario.','Answers are shown 
 const offerTitle=(x:Source)=>x.items?.[0]?.area&&x.items.every(i=>i.area===x.items?.[0]?.area)?display(x.items[0].area):x.help_type
 const row=(x:Source)=><div className="oprow" key={x.id}><div>{rr(x)} <small>{date(x.at_time)}</small><h3>{x.title||offerTitle(x)||display(x.event_code)}</h3><small>{loc(x)}{x.urgency&&" · "+x.urgency}</small>{x.kind==="CAPABILITY"&&!archive.includes(x)&&offerState(x)}</div><div>{x.kind==='CAPABILITY'&&!archive.includes(x)?balances(x):x.items?.length?x.items.map((i,j)=><p key={j}>{prod(i)} · {amount(i)}</p>):t('Revisión manual','Manual review')}</div></div>
 const available=(l:Line)=>l.available>0&&(!l.expires||l.expires>=board.at.slice(0,10))
-const needLines=lines.filter(l=>!pendingChange(l.intake,l.pos)&&l.kind==='NEED'&&l.case_id&&!cs(l.case_id)?.closed)
 const freeOffers=sup.filter(x=>waiting(x)||belongs(x).some(available))
 const assignedMoves=moves.filter(m=>m.stage!=='cancel'&&line(m.supply)?.kind==='CAPABILITY'&&cs(line(m.demand)?.case_id)?.closed===false)
 const assignedOffers=sup.filter(x=>assignedMoves.some(m=>line(m.supply)?.intake===x.id))
@@ -285,7 +285,7 @@ fields['proof'+i]=path
 }
 const r=await rpc('hos_operations_v3',{p:{...args,action,fields,rev:board.rev,token:crypto.randomUUID()}})
 if(r.error){fail(r.error.message.includes('STALE')?'STALE':'INVALID');return}
-setData(r.data as Board);setAI(undefined);tell('');channel.current?.postMessage('updated');const updated=r.data as Board
+setData(r.data as Board);channel.current?.postMessage('updated');const updated=r.data as Board
 const created=action==='assign'?updated.moves.find(m=>m.demand===args.line&&m.supply===args.offer&&!board.moves.some(old=>old.id===m.id)):undefined
 if(action==='verify'){window.scrollTo(0,0)}
 else if(action==='assign')location.hash=created?'move-'+created.id:'jobs'
@@ -458,41 +458,13 @@ if(pinCase&&cs(pinCase)?.closed)return []
 return [{x:v.lat,y:v.lng,route:'record-'+x.id,label:(pinCase?caseNo(pinCase):'')+' '+x.ref+' · '+(loc.city||'')+' · '+(loc.gps?'GPS':t('Aprox.','Approx.')),approx:!loc.gps}]
 }))
 const map=<section><h2>{t('Ubicaciones reportadas','Reported locations')} · {pins.length} {link('map',t('Ampliar','Expand'))}</h2>{pins.length?<><MapView rows={pins}/><small>{t('Ámbar · Ubicación aproximada. Los puntos son los declarados por la fuente.','Amber · Approximate location. Points come from reported locations.')}</small>{pins.map((p,i)=><span key={i}>{link(p.route,p.label)}</span>)}</>:<p>{t('Sin coordenadas disponibles','No coordinates available')}</p>}</section>
-async function assistant(){
-const products=Array.from(new Set(lines.map(l=>l.product).filter(p=>Object.hasOwn(words,p))))
-const matches=(ids:string[])=>ids.filter(x=>products.includes(x))
-tell(t('Analizando…','Analyzing…'));setAI(undefined)
-try{
-const {data}=await db.auth.getSession();if(!data.session)throw Error()
-const res=await fetch('/api/operations',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({query,products})})
-if(!res.ok)throw Error()
-const result=await res.json()
-if(!Array.isArray(result.ids)||!result.ids.every((x:string)=>Object.hasOwn(words,x)))throw Error()
-setAI(matches(result.ids));tell(result.ids.length&&!matches(result.ids).length?t('IA · Sin registros verificados para ','AI · No verified records for ')+result.ids.map(name).join(', '):result.ids.length?t('Filtro sugerido por IA. Verifica el producto antes de asignar.','AI suggested filter. Verify the product before allocating.'):t('La IA no identificó el producto.','AI could not identify the product.'))
- }catch{
-const normalize=(s:string)=>clean(s).replace(/[^a-z0-9 ]/g,' ').split(/ +/).filter(x=>x.length>=3).map(x=>x.replace(/s$/,''))
-const terms=normalize(query)
-const ids=products.filter(x=>words[x].some(label=>normalize(label).some(w=>w.length>=3&&terms.includes(w)&&!['para','con','for','and','the'].includes(w))))
-setAI(ids);tell(t('IA remota no disponible. Búsqueda local por palabras del catálogo. ','Remote AI unavailable. Local catalog keyword search. ')+(ids.map(name).join(', ')||t('Sin coincidencias','No matches')))
-}}
-function compare(){
-const stock=new Map(goods.filter(available).map(o=>[o.id,o.available]))
-return <section><h2>{t('Asistente de coincidencias','Matching assistant')}</h2><p>{t('Solo productos verificados. La IA interpreta el producto. Las cantidades se calculan con los saldos de Supabase.','Verified products only. AI identifies the product. Quantities are calculated from Supabase balances.')}</p>
-<label>{t('Consulta sin datos personales','Query without personal information')}<input value={query} maxLength={280} placeholder={t('Busca ofertas para las necesidades de arroz','Match rice requests to offers')} onChange={e=>{ask(e.target.value);setAI(undefined);tell('')}}/></label><button onClick={assistant} disabled={!query.trim()}>{t('Consultar IA','Ask AI')}</button><button onClick={()=>{setAI(undefined);tell('')}}>{t('Comparar todos','Compare all')}</button><p role="status">{aiStatus}</p>
-{needLines.filter(n=>available(n)&&(!ai||ai.includes(n.product))).sort((a,b)=>a.id-b.id).map(n=>{
-let gap=n.available
-const matches=goods.filter(o=>o.product===n.product&&o.unit===n.unit&&available(o)).map(o=>{
-const balance=stock.get(o.id)||0,take=Math.min(balance,gap);if(!take)return null;gap=Number((gap-take).toFixed(3));stock.set(o.id,Number((balance-take).toFixed(3)))
-return <p key={o.id}>{link('record-'+o.intake,src(o.intake)!.ref+' · L'+o.id)} · {take} {name(o.unit)} · {o.location}</p>})
-return <article key={n.id}>{caseLink(n.case_id!)} {src(n.intake)&&matchLink(src(n.intake)!)} {summary(n)}{matches}<small>{t('Faltante tras la propuesta','Remaining after proposal')} · {gap}</small></article>})}
-{!ai&&attached.filter(waiting).map(x=><p key={x.id}>{x.ref} · {statusText(x)} {matchLink(x)}</p>)}{!needLines.length&&<p>{t('Sin recursos verificados para comparar en casos activos','No verified resources to compare in active cases')}</p>}</section>}
 const tabs=<nav>{menus.map(([k,label,count])=><a key={k} href={'#'+k} style={{padding:'13px',fontWeight:600,color:'#f5fcff'}}><span>{label}</span><strong>{count}</strong>{k==='offers'&&<small>{t('Verificadas','Verified')} · {freeOffers.filter(x=>!x.incomplete&&!waiting(x)).length}</small>}</a>)}</nav>
 const caseList=(list:Case[])=>list.map(c=><article key={c.id}>{link('case-'+c.id,caseNo(c.id))} {src(c.source)?.title} · {src(c.source)?.ref}<p>{requestsFor(c.id).length} {t('necesidades','requests')} · {requestsFor(c.id).filter(x=>waiting(x)&&!x.items?.every((_,i)=>audit.some(a=>a.intake===x.id&&a.action==='confirm_source'&&Number(a.details.position)===i))).length} {t('por verificar','pending verification')}</p><p>{lines.filter(l=>l.case_id===c.id&&l.available>0).length} {t('líneas por asignar','items awaiting allocation')}</p></article>)
 function screen():ReactNode{
 switch(view){
-case 'home':return <>{tabs}<section>{link('compare',t('Comparar recursos · IA','Match resources · AI'))} {link('jobs',t('Despachos','Dispatches'))} {moves.filter(m=>m.stage==='travel').length} {t('en tránsito','in transit')} · {moves.filter(m=>m.extra>0&&!m.depot).length} {t('ingresos pendientes','pending deposits')}</section>{map}<label><input type="checkbox" checked={sync} onChange={()=>{if(!sync){const next={...filters};const source=sharedKeys.some(key=>filters['needs'+key])?'needs':'offers';for(const key of sharedKeys)next['offers'+key]=next['needs'+key]=filters[source+key]||'';filter(next)}setSync(!sync)}}/>{t('Vincular producto y ubicación (prioridad a necesidades)','Link product and location (requests first)')}</label><div className="pair">{panel('needs',pending)}{panel('offers',freeOffers)}</div></>
+case 'home':return <>{tabs}<section>{link('compare','HumanOS AI')} {link('jobs',t('Despachos','Dispatches'))} {moves.filter(m=>m.stage==='travel').length} {t('en tránsito','in transit')} · {moves.filter(m=>m.extra>0&&!m.depot).length} {t('ingresos pendientes','pending deposits')}</section>{map}<label><input type="checkbox" checked={sync} onChange={()=>{if(!sync){const next={...filters};const source=sharedKeys.some(key=>filters['needs'+key])?'needs':'offers';for(const key of sharedKeys)next['offers'+key]=next['needs'+key]=filters[source+key]||'';filter(next)}setSync(!sync)}}/>{t('Vincular producto y ubicación (prioridad a necesidades)','Link product and location (requests first)')}</label><div className="pair">{panel('needs',pending)}{panel('offers',freeOffers)}</div></>
 case 'map':return map
-case 'compare':return compare()
+case 'compare':return <Intelligence board={board} en={en} display={display} loc={loc}/>
 case 'jobs':return <section>{moves.map(moveRow)}</section>
 case 'cases':case 'closed':return <section>{caseList(view==='cases'?active:cases.filter(c=>c.closed))}</section>
 case 'needs':return panel(view,pending)
@@ -510,4 +482,4 @@ case 'move':{const m=moves.find(m=>m.id===id);if(m)return moveView(m);break}
 return <p>{t('Registro no disponible','Record unavailable')}</p>}
 return <main className="ops" lang={en?'en':'es'}>{head}
 {(error||notice)&&<p role="alert">{error==='FILE'?t('No se pudo adjuntar. Hasta 10 archivos de 50 MB. No se registró la acción.','Could not attach evidence. Up to 10 files of 50 MB. Action not recorded.'):error==='INVALID'?t('Acción rechazada. Verifica cantidades, datos obligatorios y etapa.','Action rejected. Check quantities, required fields and stage.'):t('Datos sin actualizar. Actualiza y comprueba el historial antes de continuar.','Data may be stale. Refresh and check history before proceeding.')}</p>}
-{view!=='home'&&<div>{link('home',t('Tablero','Dashboard'))} {view==='record'&&src(id)?.kind==='CAPABILITY'&&<a className="pill" href="#offers">{t('Volver a Ofertas','Back to Offers')}</a>} <a className="pill" href={'#'+route} target="_blank" rel="noopener">{t('Abrir en otra pestaña','Open in new tab')} ↗</a>{title&&!['emergencies','needs','offers','linked','archive'].includes(view)&&<h2>{title}</h2>}</div>}<div key={route+'-'+board.rev}>{screen()}</div></main>}
+{view!=='home'&&<div>{link('home',t('Tablero','Dashboard'))} {view==='record'&&src(id)?.kind==='CAPABILITY'&&<a className="pill" href="#offers">{t('Volver a Ofertas','Back to Offers')}</a>} <a className="pill" href={'#'+route} target="_blank" rel="noopener">{t('Abrir en otra pestaña','Open in new tab')} ↗</a>{title&&!['emergencies','needs','offers','linked','archive'].includes(view)&&<h2>{title}</h2>}</div>}<div key={route==='compare'?route:route+'-'+board.rev}>{screen()}</div></main>}
