@@ -58,6 +58,36 @@ return()=>{live=false}},[db,x.id,x.ref,details])
 return <><details open={expanded} onToggle={e=>expand(e.currentTarget.open)}><summary>{en?'Evidence':'Evidencias'}</summary>{expanded&&<SignalMedia es={!en} db={db} files={attachments}/>}</details>
 <details onToggle={e=>inspect(e.currentTarget.open)}><summary>{en?'View full submission':'Ver información completa del solicitante'}</summary>{details&&(original===false?(en?'Unable to load':'No se pudo consultar'):original?render(original):'…')}</details></>
 }
+type NeedNotice={kind:'attach'|'close';case_id:number;state:string;at:string}
+function RequestNotices({requestId,cid,en}:{requestId:number;cid:number;en:boolean}){
+ const {db}=useOperator()
+ const [rows,setRows]=useState<NeedNotice[]|null>(),[refresh,update]=useState(0)
+ const t=(a:string,b:string)=>en?b:a
+ useEffect(()=>{
+ let active=true,sequence=0
+ async function check(){
+ const n=++sequence
+ try{
+ const rpc=db.rpc.bind(db) as unknown as (name:string,args:{request_id:number})=>Promise<{data:NeedNotice[];error:unknown}>
+ const r=await rpc('hos_request_notice_status',{request_id:requestId})
+ if(r.error||!Array.isArray(r.data))throw Error()
+ if(active&&n===sequence)setRows(r.data.filter(x=>x.case_id===cid))
+ }catch{if(active&&n===sequence)setRows(null)}
+ }
+ void check()
+ const timer=setInterval(check,60000)
+ return ()=>{active=false;clearInterval(timer)}
+ },[db,requestId,cid,refresh])
+ const labels:Record<string,string>={
+ queued:t('Pendiente de envío','Queued'),sending:t('En proceso','Processing'),
+ accepted:t('Aceptado por Resend','Accepted by Resend'),no_email:t('Sin correo registrado','No email on file'),
+ check_contact:t('No enviado · Revisar correo del solicitante','Not sent · Review requester email'),
+ failed:t('Revisar envío · Sin confirmación del proveedor','Review needed · Provider acceptance unconfirmed')}
+ return <article><h3>{t('Correos al solicitante','Requester emails')} · {caseNo(cid)}</h3>
+ {rows===undefined?<p>…</p>:rows===null?<p>{t('No se pudo consultar el historial.','Email history unavailable.')}</p>:rows.length===0?<small>{t('Sin avisos registrados. Las nuevas vinculaciones y cierres se revisan cada minuto.','No notices recorded. New links and case closures are checked every minute.')}</small>:rows.map(r=><p key={r.kind}><strong>{r.kind==='attach'?t('Vinculación','Case linked'):t('Cierre','Case closed')}</strong> · {labels[r.state]||'—'} · <small>{new Date(r.at).toLocaleString(en?'en-US':'es',{timeZone:'UTC'})} UTC</small></p>)}
+ <button type="button" onClick={()=>update(n=>n+1)}>{t('Actualizar avisos','Refresh notices')}</button>
+ </article>
+}
 export default function Home(){
 const {db,userId}=useOperator(),rpc=db.rpc.bind(db) as unknown as Rpc
 const [shipmentFilter,setShipmentFilter]=useState('')
@@ -414,6 +444,7 @@ return <><section><h2>{x.ref} · {date(x.at_time)}</h2><p>{x.title||offerTitle(x
 {!old&&<>{(!x.items?.length||x.incomplete)&&<p role="alert">{t('Registro incompleto. Revisar la fuente antes de operar.','Incomplete record. Review source before processing.')}</p>}
 {n&&!target&&!cases.some(c=>c.source===id)&&!belongs(x).some(l=>l.case_id)&&!!x.items?.length&&form('create',{id},<p>{t('Comprueba si ya hay un caso para este evento. Vincula la solicitud antes de verificar los productos.','Check for an existing case first. Link the request before verifying items.')}</p>)}
 {n&&<>{requested(x)}{attachForm(x)}{target&&!cs(target)?.closed&&matchLink(x)}</>}
+{n&&!!target&&<RequestNotices key={x.id} requestId={x.id} cid={target} en={en}/>}
 {(!n||!!target)&&x.items?.map((it,pos)=>{const l=verified.find(v=>v.pos===pos)
 return <article key={pos}><h3>{pos+1} · {prod(it)} · {amount(it)}</h3><p>{display(it.category)} · {display(it.sub)}</p>
 {n&&target&&!x.incomplete?needReview(x,it,pos,target,l):l?linePanel(l):it.shared||x.incomplete?<p>{t('Revisión manual requerida','Manual review required')}</p>:form('verify',{id,pos,caseId:target},<><p>{t('Confirma cantidad y unidad con la fuente. Un intervalo no equivale a una cantidad exacta.','Confirm quantity and unit with the source. A range is not an exact count.')}</p>{input('product',it.product==='other'?'':it.product,'text',true,!!it.product&&it.product!=='other')}{input('unit',it.unit==='other'?'':it.unit,'text',true,!!it.unit&&it.unit!=='other')}{input('qty',it.declared??'','number')}{input('location')}</>)}</article>})}
