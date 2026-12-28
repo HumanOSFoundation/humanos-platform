@@ -6,6 +6,7 @@ import type {SignalMediaFile} from '@/lib/humanitarian-signals'
 import intakeRules from './verification-fields.json'
 import catalog from './ops-catalog.json'
 import Intelligence from './Intelligence'
+import CaseEvidence from './CaseEvidence'
 import './ops.css'
 type Values=Record<string,string>
 type Item={type?:string;request?:string;persons?:(number|null)[];category?:string;sub?:string;product?:string;unit?:string;area?:string;range?:number[];declared?:number;estimate?:string;shared?:boolean;destinations?:string[]}
@@ -465,9 +466,10 @@ return <><section><h2>{dispatchNo(m)} · {lab(m.stage)} · {lab('leg')} {m.leg}<
 {['receive','issue'].includes(m.stage)&&form('receive',{move:id},<>{input('receiver')}{input('qty','','number')}{select('condition',['ok','issue'])}</>)}
 {deposit(m)}</section>{log(times)}</>}
 
+const evidenceLink=(id:number)=>link('evidence-'+id,t('Bitácora de evidencias','Evidence log'))
 function caseView(c:Case){
 const group=lines.filter(l=>l.case_id===c.id)
-return <><section><h2>{caseNo(c.id)} · {src(c.source)?.title} · {c.closed?t('Cerrado','Closed'):t('Activo','Active')}</h2>{link('record-'+c.source,t('Emergencia','Emergency'))}
+return <><section><h2>{caseNo(c.id)} · {src(c.source)?.title} · {c.closed?t('Cerrado','Closed'):t('Activo','Active')}</h2>{link('record-'+c.source,t('Emergencia','Emergency'))} {evidenceLink(c.id)}
 <h3>{t('Necesidades del caso','Case requests')} · {requestsFor(c.id).length}</h3>{requestsFor(c.id).map(x=><article key={x.id}>{rr(x)} · {statusText(x)} · {loc(x)}{requested(x)}{!c.closed&&matchLink(x)}</article>)}
 <p>{t('Líneas con faltantes','Items awaiting allocation')} · {group.filter(l=>l.available>0).length}　{t('Completadas','Completed')} · {group.filter(l=>l.received===l.qty).length}</p>
 {group.map(l=><div key={l.id}>{openDetail('record-'+l.intake,t('Ver necesidad','View request')+' · '+src(l.intake)?.ref)}{linePanel(l)}</div>)}
@@ -501,7 +503,7 @@ function caseLocations(c:Case){
  const all=Array.from(locations.values())
  return <>{all[0]||t('Ubicación pendiente','Location pending')}{all.length>1&&<details><summary>+{all.length-1} {t('ubicaciones adicionales','additional locations')}</summary>{all.slice(1).map(v=><p key={v}>{v}</p>)}</details>}</>
 }
-const caseList=(list:Case[])=>list.map(c=><article key={c.id}>{link('case-'+c.id,caseNo(c.id))} {src(c.source)?.title} · {src(c.source)?.ref}{!c.closed&&<> · {caseLocations(c)}</>}<p>{requestsFor(c.id).length} {t('necesidades','requests')} · {requestsFor(c.id).filter(x=>waiting(x)&&!x.items?.every((_,i)=>audit.some(a=>a.intake===x.id&&a.action==='confirm_source'&&Number(a.details.position)===i))).length} {t('por verificar','pending verification')}</p><p>{lines.filter(l=>l.case_id===c.id&&l.available>0).length} {t('líneas por asignar','items awaiting allocation')}</p></article>)
+const caseList=(list:Case[])=>list.map(c=><article key={c.id}>{link('case-'+c.id,caseNo(c.id))} {src(c.source)?.title} · {src(c.source)?.ref}{!c.closed&&<> · {caseLocations(c)}</>}<p>{requestsFor(c.id).length} {t('necesidades','requests')} · {requestsFor(c.id).filter(x=>waiting(x)&&!x.items?.every((_,i)=>audit.some(a=>a.intake===x.id&&a.action==='confirm_source'&&Number(a.details.position)===i))).length} {t('por verificar','pending verification')}</p><p>{lines.filter(l=>l.case_id===c.id&&l.available>0).length} {t('líneas por asignar','items awaiting allocation')}</p>{evidenceLink(c.id)}</article>)
 function screen():ReactNode{
 switch(view){
 case 'home':return <>{tabs}<AccessPanel en={en} cases={cases}/><section>{link('compare','HumanOS AI')} {link('jobs',t('Despachos','Dispatches'))} {moves.filter(m=>m.stage==='travel').length} {t('en tránsito','in transit')} · {moves.filter(m=>m.extra>0&&!m.depot).length} {t('ingresos pendientes','pending deposits')}</section>{map}<label><input type="checkbox" checked={sync} onChange={()=>{if(!sync){const next={...filters};const source=sharedKeys.some(key=>filters['needs'+key])?'needs':'offers';for(const key of sharedKeys)next['offers'+key]=next['needs'+key]=filters[source+key]||'';filter(next)}setSync(!sync)}}/>{t('Vincular producto y ubicación (prioridad a necesidades)','Link product and location (requests first)')}</label><div className="pair">{panel('needs',pending)}{panel('offers',freeOffers)}</div></>
@@ -519,9 +521,10 @@ case 'match':{const x=attached.find(x=>x.id===id);if(x)return matchView(x,associ
 case 'stock':return <section>{moves.filter(m=>m.extra>0&&!m.depot).map(m=><article key={m.id}>{moveRow(m)}<h3>{m.extra} {name(line(m.supply)?.unit)} · {t('Pendiente de ingreso','Awaiting receipt')}</h3>{deposit(m)}</article>)}{goods.filter(l=>l.kind==='STOCK').map(linePanel)}</section>
 case 'record':{const x=src(id)||archive.find(x=>x.id===id);if(x)return recordView(x);break}
 case 'case':{const c=cs(id);if(c)return caseView(c);break}
+case 'evidence':{const c=cs(id);if(c)return <CaseEvidence key={c.id} board={board} item={c} en={en} lab={lab}/>;break}
 case 'move':{const m=moves.find(m=>m.id===id);if(m)return moveView(m);break}
 }
 return <p>{t('Registro no disponible','Record unavailable')}</p>}
 return <main className="ops" lang={en?'en':'es'}>{head}
 {(error||notice)&&<p role="alert">{error==='FILE'?t('No se pudo adjuntar. Hasta 10 archivos de 50 MB. No se registró la acción.','Could not attach evidence. Up to 10 files of 50 MB. Action not recorded.'):error==='INVALID'?t('Acción rechazada. Verifica cantidades, datos obligatorios y etapa.','Action rejected. Check quantities, required fields and stage.'):t('Datos sin actualizar. Actualiza y comprueba el historial antes de continuar.','Data may be stale. Refresh and check history before proceeding.')}</p>}
-{view!=='home'&&<div>{link('home',t('Tablero','Dashboard'))} {view==='record'&&src(id)?.kind==='CAPABILITY'&&<a className="pill" href="#offers">{t('Volver a Ofertas','Back to Offers')}</a>} <a className="pill" href={'#'+route} target="_blank" rel="noopener">{t('Abrir en otra pestaña','Open in new tab')} ↗</a>{title&&!['emergencies','needs','offers','linked','archive'].includes(view)&&<h2>{title}</h2>}</div>}<div key={route==='compare'?route:route+'-'+board.rev}>{screen()}</div></main>}
+{view!=='home'&&<div>{link('home',t('Tablero','Dashboard'))} {view==='record'&&src(id)?.kind==='CAPABILITY'&&<a className="pill" href="#offers">{t('Volver a Ofertas','Back to Offers')}</a>} <a className="pill" href={'#'+route} target="_blank" rel="noopener">{t('Abrir en otra pestaña','Open in new tab')} ↗</a>{title&&!['emergencies','needs','offers','linked','archive'].includes(view)&&<h2>{title}</h2>}</div>}<div key={view==='evidence'||route==='compare'?route:route+'-'+board.rev}>{screen()}</div></main>}
