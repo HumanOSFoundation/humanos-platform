@@ -1,0 +1,709 @@
+[
+  [
+    "Getting started",
+    "Sign-in and dashboard",
+    "Read the dashboard",
+    "Go to <b>operations.humanerelief.org</b>, enter your email and password, and select <b>Sign in</b>. If the interface is in Spanish, choose <b>English</b>. Select <b>Sign out</b> at the end of your shift.",
+    [
+      [
+        "img",
+        "dash",
+        "This offer has an allocated quantity and an available balance."
+      ],
+      [
+        "table",
+        [
+          "Menu",
+          "What it shows"
+        ],
+        [
+          [
+            "Active cases",
+            "Open case files. The HOS-CAS number identifies the case that groups related requests."
+          ],
+          [
+            "Emergency",
+            "Reports awaiting review that have neither opened a case nor been linked to one."
+          ],
+          [
+            "Unlinked requests",
+            "Requests awaiting a link, including the request that opened a new case."
+          ],
+          [
+            "Available offers",
+            "Offers awaiting verification or with a usable balance."
+          ],
+          [
+            "Linked requests",
+            "Requests attached to active cases. Some may still need verification."
+          ],
+          [
+            "Linked offers",
+            "Offers allocated to active cases. One offer can supply more than one case."
+          ],
+          [
+            "Internal inventory",
+            "HumanOS stock and extra pickups awaiting warehouse receipt. Check the details as well as the count."
+          ],
+          [
+            "Closed cases",
+            "Completed case files, including their history and evidence."
+          ],
+          [
+            "Archive",
+            "Historical records for reference. Find completed cases under Closed cases."
+          ]
+        ]
+      ],
+      [
+        "note",
+        "Working on two monitors",
+        "From a record, select <b>Open in new tab</b> and drag the tab to your second monitor. Use <b>Dashboard</b> to return home. Select <b>Refresh</b> before acting on a record that has been open for a while."
+      ]
+    ]
+  ],
+  [
+    "Getting started",
+    "Filters and map",
+    "Find a request",
+    "If you know the request number, use <b>Reference</b> in the relevant list. To explore incoming requests, start with a broad search and add one filter at a time.",
+    [
+      [
+        "img",
+        "filters",
+        "Rice selected across all available locations."
+      ],
+      [
+        "s",
+        "Choose a list.",
+        "The lower dashboard panels show unlinked requests and available offers. Look for requests that already have a case under <b>Linked requests</b>. Expand <b>Filters</b> if hidden."
+      ],
+      [
+        "s",
+        "Search by product.",
+        "Choose <b>Food</b>, <b>Nonperishable</b>, <b>Grains and cereals</b>, then <b>Rice</b>. You can also select a product directly."
+      ],
+      [
+        "s",
+        "Narrow by location and date.",
+        "Select the country, state or region, municipality and city. Dates use UTC. If a request arrived near midnight, check the adjacent day too."
+      ],
+      [
+        "s",
+        "Decide whether to link the panels.",
+        "Check <b>Link product and location</b> to use the same criteria on both sides. Request filters take priority. Uncheck it to look for offers in other cities."
+      ],
+      [
+        "note",
+        "Reading the map",
+        "Select <b>Expand</b>, then open a marker or its reference. Amber marks an approximate location. Confirm the delivery point with the source. A record without coordinates can appear in the list even if it has no marker."
+      ]
+    ]
+  ],
+  [
+    "Cases",
+    "Emergency review",
+    "Open a case or use an active one?",
+    "An emergency is the event someone reported. A HumanOS case groups requests the team attributes to the same event. A single case may cover several locations and types of assistance.",
+    [
+      [
+        "img",
+        "create",
+        "The HOS-N number identifies the request that starts the case."
+      ],
+      [
+        "s",
+        "Review the report.",
+        "Under <b>Emergency</b>, open the HOS-N reference. Check the date, location, <b>Original submission</b> and evidence. Corroborate the event with an identifiable source."
+      ],
+      [
+        "s",
+        "Check Active cases.",
+        "Compare the type of event, date and affected areas. If there is already a case for this event, note its number and go to page 5. Two floods in the same region can be separate events."
+      ],
+      [
+        "s",
+        "Open a case for a new emergency.",
+        "Expand <b>Verify emergency and open case</b>. Explain how you verified the event, attach evidence if relevant, check the confirmation box and submit."
+      ],
+      [
+        "note",
+        "Check the result",
+        "Find the new HOS-CAS under <b>Active cases</b>. You still need to link the original request. Go to the next step if it remains under <b>Unlinked requests</b>."
+      ]
+    ]
+  ],
+  [
+    "Cases",
+    "Link requests",
+    "Link a request to the right case",
+    "Linking adds the request to the case and triggers a notification to the requester. Check both reference numbers before submitting.",
+    [
+      [
+        "img",
+        "attach",
+        "Linking request HOS-N-2026-900101 to case HOS-CAS-000901."
+      ],
+      [
+        "s",
+        "Open Unlinked requests.",
+        "Find the request. Review <b>Evidence</b> and <b>View full submission</b>. From an open case you can also select <b>Link requests</b>."
+      ],
+      [
+        "s",
+        "Choose the case.",
+        "Under <b>Active HumanOS case</b>, check the number, emergency and area. A request that opened a case belongs to that case. Use <b>Optional notes</b> to explain the connection."
+      ],
+      [
+        "s",
+        "Select Link request to case.",
+        "Confirm the request appears under <b>Linked requests</b> and in the case, pending verification. Repeat for each request from the same event."
+      ],
+      [
+        "note",
+        "If the right case is missing",
+        "Check that it is active and whether this request opened another case. If you see <b>Review emergency</b>, open the report and review page 4. Confirm the event before choosing a case."
+      ]
+    ]
+  ],
+  [
+    "Verification",
+    "Original request",
+    "Verify what the requester reported",
+    "Under <b>Linked requests</b>, open the HOS-N number. A request can contain multiple products or services. Verify each item separately.",
+    [
+      [
+        "img",
+        "verify",
+        "The requester selected 101 kg or more. The exact amount is still unknown."
+      ],
+      [
+        "s",
+        "Read the original fields.",
+        "Compare the category, subcategory, product, unit, quantity and location with the full submission and evidence. The original answers remain read-only."
+      ],
+      [
+        "s",
+        "Confirm what you verified.",
+        "If the report is correct, expand <b>Confirm original request</b>. Note what you checked and which source confirmed it. Check the box and submit."
+      ],
+      [
+        "s",
+        "Document corrections.",
+        "If a reported detail is incorrect, select <b>Suggest a report correction</b>. Choose the field, enter the corrected value and explain why it changed. Review and confirm or reject the proposal."
+      ],
+      [
+        "note",
+        "If you see “Resources pending”",
+        "The original request is verified. You still need to specify the resource. A range of people affected cannot tell you how many tents, beds or pieces of equipment are needed. Ask the source."
+      ]
+    ]
+  ],
+  [
+    "Verification",
+    "Quantities and changes",
+    "Specify the resource and quantity",
+    "To compare balances you need an exact quantity and a unit compatible with the offer. In this example the source confirmed that Mérida needs <b>500 kg of rice</b>.",
+    [
+      [
+        "img",
+        "resource",
+        "Review the proposed details before confirming them."
+      ],
+      [
+        "s",
+        "Open Propose change or clarification of resource.",
+        "Choose the product and unit from the catalog. Enter the confirmed quantity and location. If the amount is uncertain, leave the clarification pending."
+      ],
+      [
+        "s",
+        "Explain the change and submit the proposal.",
+        "A useful note might read “The local team confirmed by phone that they need 500 kg of rice in Mérida. The form only said 101 kg or more.” Record only what actually happened."
+      ],
+      [
+        "s",
+        "Check the proposal.",
+        "Under <b>Change awaiting confirmation</b>, review the values. Choose <b>Confirm change</b> or <b>Reject proposal</b> and add a note. An operator can confirm their own proposal."
+      ],
+      [
+        "note",
+        "What the system records",
+        "The <b>Timeline</b> preserves the original, change, reason, timestamp and user. Active allocations lock that resource against corrections. Confirming the quantity leaves the offer available."
+      ]
+    ]
+  ],
+  [
+    "Verification",
+    "Offer availability",
+    "Verify an offer",
+    "Open <b>Available offers</b> and select the HOS-C reference. Verification records what the provider confirmed. Allocation determines how much goes to a case.",
+    [
+      [
+        "img",
+        "offer",
+        "The verified offer has 800 kg in El Vigía, with no allocations yet."
+      ],
+      [
+        "s",
+        "Check the offer.",
+        "Select <b>View full offer</b>. Review the type of help, items, terms, contact, availability and restrictions. Confirm the pickup point and whether transport is included."
+      ],
+      [
+        "s",
+        "Verify each resource.",
+        "Open <b>Verify request or resource</b>. Check the product and unit. Enter the confirmed quantity and pickup location. Document the verification and any location discrepancy in the notes. Confirm and save."
+      ],
+      [
+        "s",
+        "Check the balance.",
+        "Find <b>Verified resource</b>, the quantity and the available balance. If you see <b>Partially verified</b>, check the remaining items. If manual review is required, confirm the details with the provider."
+      ],
+      [
+        "note",
+        "What verification means",
+        "A verified offer may still appear under <b>Available offers</b>. To reserve part of it, open a linked request and select <b>Compare offers</b> as shown on page 10."
+      ]
+    ]
+  ],
+  [
+    "Allocation",
+    "HumanOS AI",
+    "Ask HumanOS AI about operations",
+    "On the dashboard, open <b>HumanOS AI</b>. It looks up information and proposes matches. To reserve a resource, an operator must review the record and select <b>Allocate</b>.",
+    [
+      [
+        "img",
+        "ai",
+        "Choose Operations Center for questions about internal records."
+      ],
+      [
+        "p",
+        "Use <b>Ask AI</b> in this guide to understand a step. Answers refer to the guide and link to its topics. For live quantities or statuses, return to the dashboard and open <b>HumanOS AI</b>."
+      ],
+      [
+        "h",
+        "Choose a mode first"
+      ],
+      [
+        "p",
+        "<b>Operations Center.</b> Try “Which requests for rice in Mérida still need supplies?” or “Which dispatches are waiting for receipt?” Select <b>Ask</b> and open the underlying records."
+      ],
+      [
+        "p",
+        "<b>Web.</b> Research public information, such as “What official statements have been issued about flooding in Mérida?” Check each source, date and location. <b>Automatic</b> can also search the web."
+      ],
+      [
+        "p",
+        "<b>Quick actions.</b> Select <b>Outstanding Needs</b> for unmet requests, <b>Find matches</b> to compare resources or <b>7-day report</b> to prepare for the next shift. Verify the current balance and unit."
+      ],
+      [
+        "note",
+        "Protect private information",
+        "OpenAI processes questions. Omit names, phone numbers, email addresses, exact addresses and private details. Leave internal reference numbers out of public searches."
+      ]
+    ]
+  ],
+  [
+    "Allocation",
+    "Compare and allocate",
+    "Reserve part of an offer",
+    "Go to <b>Linked requests</b>, open the request and select <b>Compare offers</b>. You can also compare from an active case.",
+    [
+      [
+        "img",
+        "match",
+        "Allocating 500 of the available 800 kg leaves 300 kg."
+      ],
+      [
+        "s",
+        "Select the resource.",
+        "Under <b>Verified offers and available inventory</b>, check the HOS-C number, pickup point and unit. A category match still requires a suitability check. Explain any substitution."
+      ],
+      [
+        "s",
+        "Enter the quantity.",
+        "The limit is the smaller of the two balances. If a request needs 500 kg and the offer has 800 kg, allocate up to 500 kg. If it can supply only 200 kg, look for another offer for the remaining 300 kg."
+      ],
+      [
+        "s",
+        "Confirm your decision.",
+        "Review the projected balance, add a note, check <b>I checked the information and confirm this entry</b> and select <b>Allocate</b>. The dispatch opens for planning. If you return to the dashboard, find it under <b>Dispatches</b>."
+      ],
+      [
+        "note",
+        "If you only see a proposal",
+        "Return to the request to confirm the specific resource and quantity. Resolve any pending change before allocating. A proposal leaves the balance untouched."
+      ]
+    ]
+  ],
+  [
+    "Logistics",
+    "Plan transport",
+    "Prepare the first dispatch",
+    "Under <b>Dispatches</b>, select <b>Final delivery pending</b> beside the correct number. The same dispatch number identifies the shipment across multiple legs.",
+    [
+      [
+        "img",
+        "plan",
+        "This first leg ends at a collection center. The request remains open."
+      ],
+      [
+        "s",
+        "Check both ends of the trip.",
+        "Open <b>Offer</b> and <b>Request</b> in separate tabs. Check who releases the goods, where to collect them and where they are needed. Confirm any location discrepancies with the source."
+      ],
+      [
+        "s",
+        "Choose the destination type.",
+        "Choose <b>Intermediate stop</b> if another trip will follow. Use <b>Final destination</b> for the last stop only. Enter the location for this leg."
+      ],
+      [
+        "s",
+        "Enter the trip details.",
+        "Provide the carrier, driver, phone number, vehicle and license plate. Add a waybill if available. Use your device’s local time for planned departure and estimated arrival. Arrival must be later than departure."
+      ],
+      [
+        "s",
+        "Save the plan.",
+        "Add notes and any evidence, check the box and choose <b>Plan transport</b>. The next step is <b>Confirm departure</b>. Return to <b>Dispatches</b> when the vehicle leaves."
+      ],
+      [
+        "p",
+        "<b>Example route.</b> Leg 1 takes the rice from the depot in El Vigía to the collection center. Leg 2 takes it to Mérida. Use dispatch 901 throughout."
+      ],
+      [
+        "note",
+        "Before saving the first plan",
+        "During planning for the first leg, <b>Edit or cancel</b> lets you adjust the reservation. Entering zero and confirming cancels the allocation. Check the quantity before saving."
+      ]
+    ]
+  ],
+  [
+    "Logistics",
+    "Departure and inventory",
+    "Handle surplus goods",
+    "Open the dispatch at <b>Confirm departure</b>. Check the allocated quantity and complete <b>Released by</b> and <b>Collected by</b>. Record whether HumanOS is also collecting the surplus.",
+    [
+      [
+        "img",
+        "extra",
+        "Enter the warehouse when collecting extra goods for HumanOS."
+      ],
+      [
+        "table",
+        [
+          "Actual pickup",
+          "At departure",
+          "Where the balance goes"
+        ],
+        [
+          [
+            "Only 500 kg for this case.",
+            "Leave extra pickup at zero.",
+            "The provider keeps 300 kg available on the original offer."
+          ],
+          [
+            "All 800 kg.",
+            "Keep 500 kg for the case. Enter 300 under Extra pickup for HumanOS and specify the warehouse.",
+            "The other 300 kg await warehouse receipt."
+          ]
+        ]
+      ],
+      [
+        "h",
+        "Record the additional 300 kg in the warehouse"
+      ],
+      [
+        "s",
+        "Confirm actual departure.",
+        "Note what was collected, check the box and choose <b>Confirm departure</b>. Check the shipment in transit and the pending deposit count."
+      ],
+      [
+        "s",
+        "When the warehouse receives the surplus, open Internal inventory.",
+        "Find the dispatch and expand <b>Confirm warehouse receipt</b>. Check the quantity, warehouse and receiver. Document and confirm. The stock is now available for future allocations."
+      ],
+      [
+        "note",
+        "Avoid double counting",
+        "The extra pickup field appears only on the first departure from an offer with a remaining balance. If the warehouse did not receive the stated quantity, document the difference before confirming receipt."
+      ]
+    ]
+  ],
+  [
+    "Logistics",
+    "Tracking and legs",
+    "Continue a shipment in transit",
+    "Open <b>Dispatches</b>. Check the dispatch number, offer and request references, quantity and leg. Multiple trucks serving the same case may be at different stages.",
+    [
+      [
+        "img",
+        "jobs",
+        "Open the dispatch to report delays. Select Record leg delivery to complete the leg."
+      ],
+      [
+        "s",
+        "Update a trip in progress.",
+        "Under <b>Final delivery pending</b>, open <b>Update Shipment Status</b>. Choose En route, On hold, At customs, Delayed, Issue reported or Other. Record the location, notes and evidence. The dispatch remains in transit."
+      ],
+      [
+        "s",
+        "When the shipment arrives, record delivery.",
+        "Select <b>Record leg delivery</b>. Under <b>Verify delivery</b>, enter the receiver, checked quantity, note and any evidence. Completing a leg requires the full dispatch quantity."
+      ],
+      [
+        "s",
+        "Plan the next leg after an intermediate stop.",
+        "Return to <b>Dispatches</b> and open <b>Final delivery pending</b> for the same shipment. The previous destination becomes the new origin. Choose another intermediate stop or the final destination. Repeat planning, departure and delivery."
+      ],
+      [
+        "note",
+        "If the quantity is wrong",
+        "Keep the shipment status accurate. Report an issue with the location, discrepancy and available evidence. Resolve the shortfall before verifying full delivery. Avoid creating another allocation for the same trip."
+      ]
+    ]
+  ],
+  [
+    "Logistics",
+    "Receipt and issues",
+    "Confirm final receipt",
+    "After verifying delivery at the <b>Final destination</b>, reopen the dispatch and expand <b>Confirm receipt</b>. The receiver should confirm the quantity and condition.",
+    [
+      [
+        "img",
+        "receive",
+        "Record who received the goods and the result of the inspection."
+      ],
+      [
+        "s",
+        "Record what arrived.",
+        "Complete <b>Received by</b>, quantity and condition. Add a note, attach any evidence and confirm."
+      ],
+      [
+        "s",
+        "Check the status.",
+        "The dispatch becomes <b>Received</b> when the full quantity is confirmed as <b>Accepted</b>. A discrepancy or issue leaves it at <b>Unresolved issue</b>."
+      ],
+      [
+        "s",
+        "Resolve the issue.",
+        "Record any damage or shortage. Once resolved, return to <b>Confirm receipt</b> and enter the total verified quantity for this dispatch and its condition. Explain what changed."
+      ],
+      [
+        "img",
+        "balance",
+        "Before receipt, 500 kg are allocated and 0 kg have been received."
+      ],
+      [
+        "note",
+        "Check the request",
+        "In this example, <b>Final receipt</b> should reach 500 of 500 kg. Other outstanding items or requests keep the case open."
+      ]
+    ]
+  ],
+  [
+    "Records",
+    "Ambassador updates",
+    "Report developments in the field",
+    "Each entry records the author and time against the case. Operators can read the updates and use them to check the facts while preserving the original entry.",
+    [
+      [
+        "img",
+        "log",
+        "Operator view. Refresh updates retrieves the saved entries."
+      ],
+      [
+        "h",
+        "For the general administrator"
+      ],
+      [
+        "p",
+        "Open <b>Users and permissions</b> on the dashboard. Choose the account with a verified email. If the account needs the role, choose <b>Ambassador</b>, enter the name and reason, confirm the account and select <b>Save change</b>."
+      ],
+      [
+        "p",
+        "Select the account again. Choose <b>Assign case</b>, select the active HOS-CAS number, enter the reason, confirm and save. Check <b>Assigned cases</b>. Use <b>Unassign case</b> to remove access to a case."
+      ],
+      [
+        "h",
+        "For ambassadors"
+      ],
+      [
+        "s",
+        "Sign in with your own account.",
+        "Choose an assigned case in the <b>Ambassador portal</b>. If the case is missing, ask an administrator to check your assignment."
+      ],
+      [
+        "s",
+        "Post an update.",
+        "In <b>Observations and updates</b>, describe what happened, where, when and what you verified. Add photos or videos if useful. Select <b>Post update</b> and check your name and the time on the new entry."
+      ],
+      [
+        "note",
+        "Corrections and closed cases",
+        "To correct an entry, add another one identifying the previous entry. The general administrator can also post under their own role. A post-closure update is labeled and leaves the case closed."
+      ]
+    ]
+  ],
+  [
+    "Records",
+    "Evidence and history",
+    "Find photos, videos and documents",
+    "In <b>Active cases</b> or <b>Closed cases</b>, find the HOS-CAS number and select <b>Evidence log</b>. You can also open the log from the case file.",
+    [
+      [
+        "img",
+        "evidence",
+        "Filter the case files by type or source."
+      ],
+      [
+        "s",
+        "Choose a format.",
+        "Select <b>All</b>, <b>Photos</b>, <b>Videos</b> or <b>Documents</b>. The newest files appear first. Select <b>Show more</b> to see additional results."
+      ],
+      [
+        "s",
+        "Filter by Source.",
+        "For an original photo, choose <b>Request</b>. For proof of arrival, check <b>Delivery</b> and <b>Receipt</b>. You can also find files from the offer, transport, notes or ambassador updates."
+      ],
+      [
+        "s",
+        "Confirm the source.",
+        "Open the reference on the card. Check <b>Author and entry</b> if available. Choose <b>View photo</b>, <b>View video</b> or <b>Download document</b>. Return to the case to check its <b>Timeline</b>."
+      ],
+      [
+        "h",
+        "Add supporting evidence"
+      ],
+      [
+        "p",
+        "Operations forms allow up to 10 files of 50 MB each, including photos, videos and PDFs. Ambassador updates accept photos and videos. Keep identity documents and medical information out of uploads."
+      ],
+      [
+        "p",
+        "<b>To reconstruct an event</b>, expand the corresponding <b>Timeline</b> entry. Match the UTC timestamp, author, note and dispatch number to the evidence file. An action can have multiple files or none."
+      ],
+      [
+        "note",
+        "If evidence is missing",
+        "Select <b>All</b> and <b>All sources</b>. If the list is partial, select <b>Retry</b>. Check the original submission and the correct shipment leg before concluding that the file is missing."
+      ]
+    ]
+  ],
+  [
+    "Closure",
+    "Closure and emails",
+    "Close the case and check notifications",
+    "Under <b>Active cases</b>, open the case and check all linked requests, including the one that started it. A completed dispatch may be only part of the work.",
+    [
+      [
+        "s",
+        "Check outstanding work.",
+        "Every item needs a defined resource and full final receipt. Check shortages, unverified requests and dispatches with issues. Open the relevant record for any pending item."
+      ],
+      [
+        "s",
+        "Document closure.",
+        "When <b>Close case</b> appears, add the final note and relevant evidence, check the box and confirm. Find the file under <b>Closed cases</b>."
+      ],
+      [
+        "s",
+        "Check each request separately.",
+        "Open its HOS-N number in the case. In <b>Requester emails</b>, choose <b>Refresh notices</b>. The queue is checked every minute."
+      ],
+      [
+        "img",
+        "mail",
+        "Resend has accepted the link notice. The closure notice is still queued."
+      ],
+      [
+        "table",
+        [
+          "When",
+          "Message to the primary contact"
+        ],
+        [
+          [
+            "Request linked",
+            "HumanOS linked the request and is coordinating possible assistance. This does not guarantee delivery."
+          ],
+          [
+            "Case closed",
+            "Follow-up for this request within the case has ended. The requester can reply if they still need assistance."
+          ]
+        ]
+      ],
+      [
+        "p",
+        "<b>Language.</b> Emails use the primary contact’s choice of Spanish or English. If the system cannot identify the language, it includes both in one email."
+      ],
+      [
+        "note",
+        "Read the status",
+        "Each request gets a separate notice when a valid address is available. <b>Accepted by Resend</b> confirms provider acceptance. Inbox delivery is still unverified. Check the source if the address is missing or ambiguous."
+      ]
+    ]
+  ],
+  [
+    "Reference",
+    "Troubleshooting",
+    "When a step is blocked",
+    "Before repeating an action, open the record and check the latest <b>Timeline</b> entry. Review the reference, operator, UTC time and saved status.",
+    [
+      [
+        "table",
+        [
+          "What you see",
+          "What to do"
+        ],
+        [
+          [
+            "I opened a case but the request is still unlinked.",
+            "Link the original request to the new HOS-CAS. Check Linked requests. Page 5."
+          ],
+          [
+            "I cannot find a request.",
+            "Clear the filters. Check whether it is linked to an active case or belongs to Closed cases. Search by HOS-N number."
+          ],
+          [
+            "The offer is on both lists.",
+            "Compare the quantities. The case holds the allocated amount, while the remainder stays available. Page 10."
+          ],
+          [
+            "I see a proposal or cannot allocate.",
+            "Confirm the exact resource and any pending change. Check the unit, expiration, outstanding need and available balance. Pages 7 and 10."
+          ],
+          [
+            "The trip ended but final delivery is pending.",
+            "Check the stop type. Plan the next leg for an intermediate stop. At the final destination, verify delivery and confirm receipt. Pages 13 and 14."
+          ],
+          [
+            "Ambassador updates are read-only.",
+            "Operators can read entries. An assigned ambassador and the general administrator can post updates. Page 15."
+          ],
+          [
+            "Stale data or action rejected.",
+            "Select Refresh. Check the timeline, stage, note, confirmation box and quantities before trying again."
+          ],
+          [
+            "A file or email failed.",
+            "Check file format and size. For email, select Refresh notices. Do not link or close a case again just to trigger a notification."
+          ]
+        ]
+      ],
+      [
+        "h",
+        "Hand over your shift"
+      ],
+      [
+        "p",
+        "In <b>Notes</b>, record the case and dispatch numbers, last confirmed event, pending quantity and next step. Check warehouse deposits and unresolved issues. Select <b>Sign out</b>."
+      ],
+      [
+        "note",
+        "Example handoff",
+        "“Dispatch 901. The intermediate stop received 500 kg. Plan the final leg to Mérida. The warehouse still needs to confirm receipt of the extra 300 kg.”"
+      ]
+    ]
+  ]
+]
