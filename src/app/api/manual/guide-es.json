@@ -1,0 +1,709 @@
+[
+  [
+    "Inicio",
+    "Acceso y tablero",
+    "Cómo leer el tablero",
+    "Entra en <b>operations.humanerelief.org</b> con tu correo y contraseña. Pulsa <b>Ingresar</b>. Si ves la pantalla en inglés, elige <b>Español</b>. Para terminar tu turno, usa <b>Salir</b>.",
+    [
+      [
+        "img",
+        "dash",
+        "En este ejemplo, una oferta tiene una parte asignada y otra disponible."
+      ],
+      [
+        "table",
+        [
+          "Menú",
+          "Qué encontrarás"
+        ],
+        [
+          [
+            "Casos activos",
+            "Expedientes abiertos. El código HOS-CAS identifica el caso que reúne las solicitudes."
+          ],
+          [
+            "Emergencias",
+            "Reportes por revisar que todavía no han originado un caso ni están vinculados."
+          ],
+          [
+            "Necesidades sin caso",
+            "Solicitudes pendientes de vinculación, incluso la que dio origen a un caso recién creado."
+          ],
+          [
+            "Ofertas disponibles",
+            "Ofertas por verificar o con saldo vigente para asignar."
+          ],
+          [
+            "Necesidades con caso",
+            "Solicitudes vinculadas a casos activos. Algunas aún requieren verificación."
+          ],
+          [
+            "Ofertas con caso",
+            "Ofertas con cantidades asignadas a casos activos. Una misma oferta puede aportar a varios."
+          ],
+          [
+            "Inventario interno",
+            "Recursos de HumanOS y retiros adicionales pendientes de ingreso. Revisa el detalle además del contador."
+          ],
+          [
+            "Casos cerrados",
+            "Expedientes finalizados, con su historial y evidencias."
+          ],
+          [
+            "Archivo",
+            "Registros históricos de consulta. Para buscar un caso que ya terminó, usa Casos cerrados."
+          ]
+        ]
+      ],
+      [
+        "note",
+        "Para trabajar en dos pantallas",
+        "En una ficha, pulsa <b>Abrir en otra pestaña</b> y arrástrala al segundo monitor. <b>Tablero</b> te devuelve al inicio. Usa <b>Actualizar</b> antes de decidir con datos de una pestaña que quedó abierta."
+      ]
+    ]
+  ],
+  [
+    "Inicio",
+    "Filtros y mapa",
+    "Cómo encontrar una solicitud",
+    "Si conoces el número, elige <b>Referencia</b> en la lista correspondiente. Para explorar lo que llegó, empieza con pocos filtros y añade criterios de uno en uno.",
+    [
+      [
+        "img",
+        "filters",
+        "Búsqueda de arroz con todas las ubicaciones disponibles."
+      ],
+      [
+        "s",
+        "Elige la lista adecuada.",
+        "En el tablero inferior verás necesidades sin caso y ofertas disponibles. Busca las solicitudes vinculadas en <b>Necesidades con caso</b>. Despliega <b>Filtros</b> si están ocultos."
+      ],
+      [
+        "s",
+        "Busca por producto.",
+        "En el ejemplo selecciona <b>Alimentos</b>, <b>No perecederos</b>, <b>Granos y cereales</b> y <b>Arroz</b>. También puedes elegir directamente un producto del menú."
+      ],
+      [
+        "s",
+        "Acota la zona y la fecha.",
+        "Elige país, estado o región, municipio y ciudad. La fecha se filtra en UTC. Si no encuentras un registro cerca de medianoche, comprueba el día contiguo."
+      ],
+      [
+        "s",
+        "Decide si quieres sincronizar los paneles.",
+        "Activa <b>Vincular producto y ubicación</b> para aplicar los mismos criterios en ambos. Tienen prioridad los filtros de necesidades. Desactívalo para buscar ofertas en otra ciudad."
+      ],
+      [
+        "note",
+        "Qué indica el mapa",
+        "Pulsa <b>Ampliar</b> y abre el marcador o su referencia. El ámbar indica una ubicación aproximada. Confirma el punto de entrega con la fuente. Un registro sin coordenadas puede aparecer en la lista aunque falte en el mapa."
+      ]
+    ]
+  ],
+  [
+    "Casos",
+    "Emergencia y apertura",
+    "¿Crear un caso o usar uno activo?",
+    "Una emergencia es el hecho reportado. Un caso HumanOS reúne las necesidades que el equipo atribuye a ese hecho. Puede incluir varias localidades y distintos tipos de ayuda.",
+    [
+      [
+        "img",
+        "create",
+        "Ficha de la solicitud que origina el caso. El número HOS-N identifica la necesidad."
+      ],
+      [
+        "s",
+        "Revisa el reporte.",
+        "En <b>Emergencias</b>, abre la referencia HOS-N. Comprueba fecha, localidad, <b>Información original</b> y evidencias. Contrasta lo ocurrido con una fuente identificable."
+      ],
+      [
+        "s",
+        "Consulta Casos activos.",
+        "Compara el tipo de emergencia, la fecha y las zonas afectadas. Si ya existe el expediente del mismo hecho, anota su código y ve a la página 5. Dos inundaciones en la misma región pueden ser eventos distintos."
+      ],
+      [
+        "s",
+        "Si es una emergencia nueva, abre el expediente.",
+        "En la ficha, despliega <b>Verificar emergencia y crear caso</b>. Explica cómo confirmaste el hecho, adjunta evidencia si procede, marca la autorización y confirma."
+      ],
+      [
+        "note",
+        "Comprobación",
+        "Localiza el nuevo HOS-CAS en <b>Casos activos</b>. La solicitud que originó el caso aún debe vincularse. Si sigue en <b>Necesidades sin caso</b>, continúa en la página siguiente."
+      ]
+    ]
+  ],
+  [
+    "Casos",
+    "Vincular solicitudes",
+    "Cómo vincular una necesidad al caso",
+    "La vinculación coloca la solicitud en el expediente y activa el aviso de vinculación al solicitante. Comprueba los dos números antes de pulsar el botón.",
+    [
+      [
+        "img",
+        "attach",
+        "Ejemplo de vinculación de HOS-N-2026-900101 al caso HOS-CAS-000901."
+      ],
+      [
+        "s",
+        "Abre Necesidades sin caso.",
+        "Identifica la solicitud. Consulta <b>Evidencias</b> y <b>Ver información completa del solicitante</b>. Si el expediente ya está abierto, también puedes entrar por <b>Vincular necesidades</b>."
+      ],
+      [
+        "s",
+        "Elige el destino.",
+        "En <b>Caso HumanOS activo</b>, compara código, emergencia y zona. Si esta solicitud originó el expediente, corresponde vincularla a ese mismo caso. Usa <b>Notas opcionales</b> para explicar la relación."
+      ],
+      [
+        "s",
+        "Pulsa Vincular necesidad al caso.",
+        "Comprueba que la referencia pasa a <b>Necesidades con caso</b> y aparece dentro del expediente, pendiente de verificación. Repite la operación para cada solicitud del mismo hecho."
+      ],
+      [
+        "note",
+        "Si falta el caso correcto",
+        "Comprueba que esté activo y revisa si la solicitud originó otro expediente. Si aparece <b>Revisar emergencia</b>, abre el reporte y revisa la página 4 antes de crear nada. Evita vincularla por aproximación."
+      ]
+    ]
+  ],
+  [
+    "Verificación",
+    "Solicitud original",
+    "Cómo verificar lo que se pidió",
+    "En <b>Necesidades con caso</b>, abre el código HOS-N. Una solicitud puede traer varios artículos o servicios. Verifica cada uno en su propio apartado.",
+    [
+      [
+        "img",
+        "verify",
+        "El solicitante eligió un rango de 101 kg en adelante. La cantidad exacta sigue pendiente."
+      ],
+      [
+        "s",
+        "Lee los campos originales.",
+        "Compara categoría, subcategoría, producto, unidad, cantidad y ubicación con la información completa y los soportes. Las respuestas originales se conservan en modo de lectura."
+      ],
+      [
+        "s",
+        "Confirma lo comprobado.",
+        "Si el reporte es correcto, abre <b>Confirmar solicitud original</b>. Indica en la nota qué revisaste y con qué fuente. Marca la casilla de autorización y pulsa el botón de confirmación."
+      ],
+      [
+        "s",
+        "Si un dato del reporte está equivocado, documenta la corrección.",
+        "Abre <b>Proponer una corrección del reporte</b>, elige el campo, escribe el valor correcto y explica por qué cambia. Revisa la propuesta y confirma o rechaza el cambio."
+      ],
+      [
+        "note",
+        "Cuando veas «Recursos por precisar»",
+        "La solicitud está verificada y queda por definir qué se va a asignar. Un intervalo de personas afectadas no permite deducir cuántas carpas, camas o equipos hacen falta. Consulta la fuente."
+      ]
+    ]
+  ],
+  [
+    "Verificación",
+    "Cantidad y correcciones",
+    "Cómo fijar el recurso y la cantidad",
+    "Para comparar saldos necesitas una cantidad concreta y una unidad compatible con la oferta. En el ejemplo, la fuente confirmó que se requieren <b>500 kg de arroz</b> en Mérida.",
+    [
+      [
+        "img",
+        "resource",
+        "Los datos propuestos se revisan antes de quedar confirmados."
+      ],
+      [
+        "s",
+        "Abre Proponer cambio o precisión del recurso.",
+        "Selecciona el producto del catálogo y su unidad. Registra la cantidad confirmada y la ubicación de la necesidad. Si el dato sigue siendo incierto, deja la precisión pendiente."
+      ],
+      [
+        "s",
+        "Explica el motivo y guarda la propuesta.",
+        "Una nota útil sería «El equipo local confirmó por teléfono que se necesitan 500 kg de arroz en Mérida. El formulario solo indicaba 101 kg o más». Usa esta nota únicamente si describe lo que ocurrió."
+      ],
+      [
+        "s",
+        "Revisa el resultado.",
+        "En <b>Cambio pendiente de confirmación</b>, revisa la propuesta. Usa <b>Confirmar cambio</b> o <b>Rechazar propuesta</b> y deja la nota. El mismo operador puede confirmar su propia propuesta."
+      ],
+      [
+        "note",
+        "Qué queda registrado",
+        "En <b>Trazabilidad</b> se conserva el original junto con el cambio, el motivo, la hora y el usuario. Los recursos con asignaciones vigentes quedan bloqueados para corrección. Confirmar la cantidad todavía deja la oferta libre."
+      ]
+    ]
+  ],
+  [
+    "Verificación",
+    "Oferta y disponibilidad",
+    "Cómo verificar una oferta",
+    "Abre <b>Ofertas disponibles</b> y selecciona la referencia HOS-C. La verificación acredita lo que el oferente confirmó. La cantidad destinada a cada caso se decide al asignar.",
+    [
+      [
+        "img",
+        "offer",
+        "Oferta de 800 kg verificada y disponible en El Vigía, todavía sin asignación."
+      ],
+      [
+        "s",
+        "Comprueba el ofrecimiento.",
+        "En <b>Ver información completa de la oferta</b>, revisa modalidad, artículos, condiciones, contacto, disponibilidad y restricciones. Confirma el lugar de retiro y si incluye transporte."
+      ],
+      [
+        "s",
+        "Verifica cada recurso.",
+        "Despliega <b>Verificar necesidad o recurso</b>. Revisa producto y unidad, escribe la cantidad exacta confirmada y el punto de retiro. En la nota explica la comprobación y cualquier diferencia de ubicación. Autoriza y guarda."
+      ],
+      [
+        "s",
+        "Valida el saldo.",
+        "Busca <b>Recurso verificado</b>, la cantidad y el saldo disponible. Si aparece <b>Verificación parcial</b>, revisa los demás artículos. Si la ficha pide revisión manual, aclara los datos con el oferente."
+      ],
+      [
+        "note",
+        "Distinción clave",
+        "Una oferta verificada puede seguir en <b>Ofertas disponibles</b>. Para reservar una parte, abre la necesidad vinculada y usa <b>Comparar ofertas</b> como se explica en la página 10."
+      ]
+    ]
+  ],
+  [
+    "Asignación",
+    "HumanOS AI",
+    "Cómo consultar a HumanOS AI",
+    "En el tablero, pulsa <b>HumanOS AI</b>. El asistente consulta información y propone coincidencias. Para reservar un recurso, un operador debe revisar la ficha y pulsar <b>Asignar</b>.",
+    [
+      [
+        "img",
+        "ai",
+        "Selecciona Centro de operaciones para consultar los registros internos."
+      ],
+      [
+        "p",
+        "<b>Preguntar a la IA</b> en el manual sirve para entender un paso. La respuesta usa esta guía y enlaza sus secciones. Para comprobar cantidades o estados reales, vuelve al tablero y consulta <b>HumanOS AI</b>."
+      ],
+      [
+        "h",
+        "Elige el modo antes de escribir"
+      ],
+      [
+        "p",
+        "<b>Centro de operaciones.</b> Prueba «¿Qué necesidades de arroz faltan por cubrir en Mérida?» o «¿Qué despachos tienen la recepción pendiente?». Pulsa <b>Consultar</b> y abre los registros que respaldan el resultado."
+      ],
+      [
+        "p",
+        "<b>Internet.</b> Investiga información pública. Por ejemplo, «¿Qué comunicados oficiales hay sobre las inundaciones en Mérida?». Lee la fuente, la fecha y la localidad antes de usar el dato. <b>Automático</b> también puede buscar en Internet."
+      ],
+      [
+        "p",
+        "<b>Accesos rápidos.</b> Usa <b>Necesidades por cubrir</b> para ver pendientes, <b>Buscar coincidencias</b> para comparar y <b>Informe de 7 días</b> para preparar el relevo. Revisa siempre la unidad y el saldo actual."
+      ],
+      [
+        "note",
+        "Protege la información",
+        "Las consultas se procesan con OpenAI. Omite nombres, teléfonos, correos, direcciones exactas y datos privados. En búsquedas públicas omite también las referencias internas."
+      ]
+    ]
+  ],
+  [
+    "Asignación",
+    "Comparar y asignar",
+    "Cómo reservar parte de una oferta",
+    "En <b>Necesidades con caso</b>, abre la solicitud y pulsa <b>Comparar ofertas</b>. También encontrarás este enlace dentro de los casos activos.",
+    [
+      [
+        "img",
+        "match",
+        "El menú muestra el saldo antes de asignar. Al reservar 500 de 800 kg quedan 300 kg."
+      ],
+      [
+        "s",
+        "Elige el recurso.",
+        "En <b>Ofertas verificadas e inventario disponible</b>, revisa el número HOS-C, el lugar de retiro y la unidad. Una coincidencia de categoría requiere comprobar que el producto realmente sirve. Si es una sustitución, justifícala."
+      ],
+      [
+        "s",
+        "Indica cuánto reservas.",
+        "El máximo es el menor de los dos saldos. Si faltan 500 kg y la oferta tiene 800 kg, asigna hasta 500 kg. Si solo aporta 200 kg, podrás buscar otra oferta para los 300 kg pendientes."
+      ],
+      [
+        "s",
+        "Confirma la decisión.",
+        "Revisa el saldo previsto, escribe la nota, marca <b>Comprobé la información y autorizo este registro</b> y pulsa <b>Asignar</b>. Se abre el despacho para planificar el transporte. Si volviste al tablero, búscalo en <b>Despachos</b>."
+      ],
+      [
+        "note",
+        "Si solo aparece una propuesta",
+        "Vuelve a la ficha de la necesidad y confirma el recurso y su cantidad. Mientras haya un cambio pendiente, la asignación queda bloqueada. La propuesta por sí sola deja intacto el saldo."
+      ]
+    ]
+  ],
+  [
+    "Logística",
+    "Planificar transporte",
+    "Cómo preparar el primer despacho",
+    "En <b>Despachos</b>, abre <b>Pendiente entrega final</b> junto al número correcto. La misma referencia identifica el envío durante sus distintos tramos.",
+    [
+      [
+        "img",
+        "plan",
+        "El primer viaje termina en un centro de acopio. La necesidad sigue abierta."
+      ],
+      [
+        "s",
+        "Contrasta origen y destino.",
+        "Abre los enlaces <b>Oferta</b> y <b>Necesidad</b> en pestañas separadas. Comprueba quién entrega, dónde se retira la carga y dónde se necesita. Usa la ubicación verificada y confirma cualquier diferencia con la fuente."
+      ],
+      [
+        "s",
+        "Elige el tipo de destino.",
+        "Selecciona <b>Punto intermedio</b> si habrá otro traslado. Usa <b>Destino final</b> solo para el lugar donde termina el recorrido de esa carga. Escribe el destino de este tramo."
+      ],
+      [
+        "s",
+        "Registra el viaje.",
+        "Indica transportista, conductor, teléfono, vehículo y placa. Añade la guía si existe. Introduce salida prevista y llegada estimada en la hora local del dispositivo. La llegada debe ser posterior a la salida."
+      ],
+      [
+        "s",
+        "Guarda el plan.",
+        "Añade notas y evidencias si corresponde. Marca la casilla y pulsa <b>Planificar transporte</b>. El siguiente estado será <b>Confirmar salida</b>. Regresa a <b>Despachos</b> para continuar cuando salga el vehículo."
+      ],
+      [
+        "p",
+        "<b>Ruta del ejemplo.</b> El tramo 1 lleva el arroz del depósito de El Vigía al centro de acopio. El tramo 2 irá del centro de acopio a Mérida. Conserva el número de despacho 901 durante todo el recorrido."
+      ],
+      [
+        "note",
+        "Antes de guardar el primer plan",
+        "En el primer tramo, mientras siga en planificación, <b>Modificar o anular</b> permite ajustar la reserva. Introducir cero y confirmar anula la asignación. Revisa la cantidad antes de guardar."
+      ]
+    ]
+  ],
+  [
+    "Logística",
+    "Salida e inventario",
+    "¿Qué hago con el excedente?",
+    "Abre el despacho en <b>Confirmar salida</b>. Comprueba la cantidad asignada y completa <b>Entregado por</b> y <b>Recogido por</b>. Decide aparte si HumanOS también va a retirar el sobrante.",
+    [
+      [
+        "img",
+        "extra",
+        "Ejemplo de retiro adicional. Completa el almacén cuando retires el excedente."
+      ],
+      [
+        "table",
+        [
+          "Qué ocurrió",
+          "Qué registrar al salir",
+          "Dónde queda el saldo"
+        ],
+        [
+          [
+            "Solo recogiste los 500 kg del caso.",
+            "Deja en cero el retiro adicional.",
+            "Los 300 kg restantes siguen con el oferente y disponibles en su oferta."
+          ],
+          [
+            "Recogiste los 800 kg.",
+            "Mantén 500 kg para el caso. En Retiro adicional para HumanOS indica 300 y escribe el almacén.",
+            "Los 300 kg quedan pendientes de ingreso hasta que el almacén confirme la recepción."
+          ]
+        ]
+      ],
+      [
+        "h",
+        "Cómo ingresar los 300 kg al almacén"
+      ],
+      [
+        "s",
+        "Confirma la salida real.",
+        "Añade una nota sobre la carga retirada, autoriza la operación y pulsa <b>Confirmar salida</b>. Revisa el despacho en tránsito y el indicador de ingresos pendientes."
+      ],
+      [
+        "s",
+        "Cuando el almacén reciba el excedente, abre Inventario interno.",
+        "Busca el despacho, despliega <b>Confirmar ingreso en almacén</b>, verifica la cantidad, el almacén y el nombre de quien recibe. Documenta y confirma. El recurso queda disponible como inventario para futuras asignaciones."
+      ],
+      [
+        "note",
+        "Evita contar dos veces la misma mercancía",
+        "El retiro adicional solo aparece en la primera salida de una oferta con saldo restante. Si el almacén aún no recibió la cantidad indicada, documenta la diferencia antes de confirmar el ingreso."
+      ]
+    ]
+  ],
+  [
+    "Logística",
+    "Seguimiento y tramos",
+    "Cómo continuar un envío en tránsito",
+    "En el tablero, abre <b>Despachos</b>. Identifica el envío por su número, las referencias de oferta y necesidad, la cantidad y el tramo. Un mismo caso puede tener varios camiones en etapas distintas.",
+    [
+      [
+        "img",
+        "jobs",
+        "Para informar de un retraso abre el despacho. Para cerrar el tramo usa Registrar entrega del tramo."
+      ],
+      [
+        "s",
+        "Si el viaje continúa, actualiza el estado.",
+        "En <b>Pendiente entrega final</b>, abre <b>Actualizar estado del transporte</b>. Elige En ruta, En espera, En aduana, Retraso, Incidencia u Otro. Registra ubicación, nota y evidencia. El despacho permanece en tránsito."
+      ],
+      [
+        "s",
+        "Cuando llegue, registra la entrega del tramo.",
+        "Pulsa <b>Registrar entrega del tramo</b>. En <b>Verificar entrega</b> identifica al receptor y registra la cantidad comprobada, la nota y el soporte. Para completar el tramo se exige la cantidad del despacho."
+      ],
+      [
+        "s",
+        "Si el destino era intermedio, planifica el siguiente tramo.",
+        "Vuelve a <b>Despachos</b> y abre <b>Pendiente entrega final</b> del mismo envío. El destino anterior será el nuevo origen. Elige otro punto intermedio o el destino final. Repite plan, salida y entrega."
+      ],
+      [
+        "note",
+        "Si no coincide la cantidad",
+        "Conserva el estado real del envío. Registra una incidencia con la ubicación, la diferencia y la evidencia disponible. Aclara el faltante antes de verificar una entrega completa. Evita crear otra asignación para el mismo traslado."
+      ]
+    ]
+  ],
+  [
+    "Logística",
+    "Recepción e incidencias",
+    "Cómo confirmar la recepción final",
+    "Después de verificar la entrega en <b>Destino final</b>, abre el mismo despacho y despliega <b>Confirmar recepción</b>. La persona que recibe debe poder confirmar cantidad y condición.",
+    [
+      [
+        "img",
+        "receive",
+        "Registra el receptor real y el resultado de la revisión de la mercancía."
+      ],
+      [
+        "s",
+        "Registra lo que se recibió.",
+        "Completa <b>Recibido por</b>, la cantidad comprobada y la condición. Deja una nota sobre la revisión, adjunta el soporte disponible y confirma."
+      ],
+      [
+        "s",
+        "Comprueba el estado.",
+        "El despacho pasa a <b>Recibido</b> cuando se confirma la cantidad completa en condición <b>Conforme</b>. Una diferencia o una incidencia deja el despacho en <b>Incidencia pendiente</b>."
+      ],
+      [
+        "s",
+        "Resuelve la incidencia.",
+        "Si llegó menos o hubo daños, registra el hecho. Cuando se aclare, vuelve a <b>Confirmar recepción</b> e indica la cantidad total comprobada del despacho y su condición. Explica qué cambió."
+      ],
+      [
+        "img",
+        "balance",
+        "Ejemplo anterior a la recepción. Hay 500 kg asignados y todavía 0 kg recibidos."
+      ],
+      [
+        "note",
+        "Qué debe cambiar al terminar",
+        "En la necesidad, revisa <b>Recepción final</b>. En este ejemplo debe alcanzar 500 de 500 kg. Si hay otros artículos o solicitudes pendientes, el caso sigue activo."
+      ]
+    ]
+  ],
+  [
+    "Registro",
+    "Bitácora del embajador",
+    "Cómo informar desde el terreno",
+    "Las novedades del embajador quedan ligadas al caso, con autor y hora. El operador puede leerlas y usarlas para revisar la información sin modificar la entrada original.",
+    [
+      [
+        "img",
+        "log",
+        "Vista de un operador. Actualizar bitácora vuelve a consultar las entradas guardadas."
+      ],
+      [
+        "h",
+        "Si eres administrador general"
+      ],
+      [
+        "p",
+        "En el tablero, abre <b>Usuarios y permisos</b>. Selecciona la cuenta con correo confirmado. Si aún necesita el perfil, elige <b>Embajador</b>, indica el nombre y el motivo, confirma la cuenta y pulsa <b>Guardar cambio</b>."
+      ],
+      [
+        "p",
+        "Vuelve a elegir la cuenta. Usa <b>Asignar caso</b>, escoge el HOS-CAS activo, escribe el motivo, confirma y guarda. Comprueba <b>Casos asignados</b>. Para retirar un expediente, usa <b>Retirar caso</b>."
+      ],
+      [
+        "h",
+        "Si eres embajador"
+      ],
+      [
+        "s",
+        "Entra con tu propia cuenta.",
+        "En el <b>Portal del embajador</b>, elige uno de tus casos asignados. Si falta el caso, solicita al administrador que compruebe la asignación."
+      ],
+      [
+        "s",
+        "Publica la novedad.",
+        "En <b>Observaciones y novedades</b>, explica qué ocurrió, dónde, cuándo y qué verificaste. Puedes agregar fotos y videos. Pulsa <b>Publicar actualización</b> y comprueba que aparece con tu nombre y la hora."
+      ],
+      [
+        "note",
+        "Correcciones y casos cerrados",
+        "Para corregir, añade una entrada que identifique la anterior. El administrador general también puede publicar con su propio perfil. Una actualización posterior al cierre queda identificada en la bitácora y conserva el caso cerrado."
+      ]
+    ]
+  ],
+  [
+    "Registro",
+    "Fotos, videos e historial",
+    "Dónde consultar las evidencias",
+    "En <b>Casos activos</b> o <b>Casos cerrados</b>, localiza el número HOS-CAS y pulsa <b>Bitácora de evidencias</b>. También puedes abrirla desde el expediente.",
+    [
+      [
+        "img",
+        "evidence",
+        "La bitácora de evidencias reúne archivos del caso y permite filtrarlos por origen."
+      ],
+      [
+        "s",
+        "Elige el formato.",
+        "Usa <b>Todo</b>, <b>Fotos</b>, <b>Videos</b> o <b>Documentos</b>. Los archivos aparecen del más reciente al más antiguo. Pulsa <b>Ver más</b> si queda contenido por mostrar."
+      ],
+      [
+        "s",
+        "Filtra por Origen.",
+        "Para la foto original, elige <b>Necesidad</b>. Para la prueba de llegada, revisa <b>Entrega</b> y <b>Recepción</b>. También puedes localizar archivos de la oferta, transporte, notas o bitácora del embajador."
+      ],
+      [
+        "s",
+        "Comprueba la procedencia.",
+        "Abre la referencia de la tarjeta. Revisa <b>Responsable y registro</b> cuando esté disponible. Usa <b>Ver foto</b>, <b>Ver video</b> o <b>Descargar documento</b>. Vuelve al expediente para revisar la <b>Trazabilidad</b>."
+      ],
+      [
+        "h",
+        "Cómo registrar un soporte"
+      ],
+      [
+        "p",
+        "En los formularios operativos, adjunta hasta 10 archivos de 50 MB cada uno. Se admiten fotos, videos y PDF. En la bitácora del embajador se admiten fotos y videos. Evita documentos de identidad y datos médicos."
+      ],
+      [
+        "p",
+        "<b>Para reconstruir un hecho</b>, despliega la entrada correspondiente en <b>Trazabilidad</b>. Compara la hora UTC, el responsable, la nota y el número del despacho con el archivo de la bitácora. Una acción puede tener varios soportes o ninguno."
+      ],
+      [
+        "note",
+        "Si falta una foto o un video",
+        "Elige <b>Todo</b> y <b>Todos los orígenes</b>. Ante <b>Listado parcial</b>, pulsa <b>Reintentar</b>. Revisa también la ficha original y el tramo correcto antes de concluir que el archivo falta."
+      ]
+    ]
+  ],
+  [
+    "Cierre",
+    "Cierre y correos",
+    "Cómo cerrar el caso y verificar los avisos",
+    "Abre <b>Casos activos</b> y entra en el expediente. Comprueba todas las solicitudes vinculadas, incluida la que originó el caso. Un envío terminado puede ser solo una parte del trabajo.",
+    [
+      [
+        "s",
+        "Revisa lo pendiente.",
+        "Cada artículo debe tener recurso definido y recepción final completa. Comprueba las líneas con faltantes, las necesidades por verificar y los despachos con incidencia. Si falta algo, vuelve a la ficha correspondiente."
+      ],
+      [
+        "s",
+        "Documenta el cierre.",
+        "Cuando aparezca <b>Cerrar caso</b>, redacta la nota final, agrega los soportes que procedan, marca la autorización y confirma. Busca el expediente en <b>Casos cerrados</b>."
+      ],
+      [
+        "s",
+        "Comprueba los correos por solicitud.",
+        "Abre la necesidad HOS-N dentro del caso. En <b>Correos al solicitante</b>, pulsa <b>Actualizar avisos</b>. La cola se revisa cada minuto."
+      ],
+      [
+        "img",
+        "mail",
+        "Aquí Resend ya aceptó la vinculación y el correo de cierre sigue pendiente."
+      ],
+      [
+        "table",
+        [
+          "Momento",
+          "Mensaje al contacto principal"
+        ],
+        [
+          [
+            "Al vincular",
+            "HumanOS relacionó la solicitud con el caso y está coordinando opciones de apoyo. El aviso evita prometer una entrega."
+          ],
+          [
+            "Al cerrar el caso",
+            "El seguimiento de esa solicitud dentro del caso terminó. Si todavía necesita ayuda, el solicitante puede responder."
+          ]
+        ]
+      ],
+      [
+        "p",
+        "<b>Idioma del aviso.</b> El sistema utiliza el español o el inglés que seleccionó el contacto principal. Si no identifica el idioma, incluye ambos en un solo correo."
+      ],
+      [
+        "note",
+        "Cómo interpretar los estados",
+        "Cada solicitud recibe su propio aviso si hay un correo válido. <b>Aceptado por Resend</b> confirma la aceptación del proveedor. La llegada al buzón sigue sin comprobarse. Si falta el correo o hay dudas sobre el contacto, revisa la fuente."
+      ]
+    ]
+  ],
+  [
+    "Consulta",
+    "Problemas frecuentes",
+    "Si el proceso se detiene",
+    "Antes de repetir una acción, abre la ficha y revisa la última entrada de <b>Trazabilidad</b>. Comprueba la referencia, el usuario, la hora UTC y el estado que quedó guardado.",
+    [
+      [
+        "table",
+        [
+          "Lo que ves",
+          "Qué hacer"
+        ],
+        [
+          [
+            "Creé el caso y la solicitud sigue sin vincular.",
+            "Vincula la solicitud original al HOS-CAS que acabas de crear. Comprueba el resultado en Necesidades con caso. Pág. 5."
+          ],
+          [
+            "No encuentro una necesidad.",
+            "Limpia los filtros. Revisa si ya está vinculada a un caso activo o si el caso pasó a Casos cerrados. Busca por el código HOS-N."
+          ],
+          [
+            "Veo la oferta en dos listas.",
+            "Compara las cantidades. La parte reservada aparece con el caso y el saldo restante continúa disponible. Pág. 10."
+          ],
+          [
+            "Solo veo una propuesta o no puedo asignar.",
+            "Confirma el recurso exacto y cualquier cambio pendiente. Revisa unidad, vigencia, cantidad faltante y saldo de la oferta. Págs. 7 y 10."
+          ],
+          [
+            "El viaje terminó y dice Pendiente entrega final.",
+            "Comprueba el destino del tramo. Si era intermedio, planifica el siguiente. Si era final, verifica la entrega y confirma la recepción. Págs. 13 y 14."
+          ],
+          [
+            "La bitácora dice Solo lectura.",
+            "El operador puede leerla. El embajador asignado y el administrador general pueden publicar novedades. Pág. 15."
+          ],
+          [
+            "Datos sin actualizar o acción rechazada.",
+            "Pulsa Actualizar. Revisa el historial, la etapa, la nota, la casilla de autorización y las cantidades antes de volver a intentar."
+          ],
+          [
+            "Falló un archivo o un aviso.",
+            "Comprueba tamaño y formato del archivo. Para un correo, consulta Actualizar avisos. Evita repetir la vinculación o el cierre para forzar el envío."
+          ]
+        ]
+      ],
+      [
+        "h",
+        "Antes de entregar el turno"
+      ],
+      [
+        "p",
+        "Deja en <b>Notas</b> las referencias del caso y del despacho, el último hecho confirmado, la cantidad pendiente y el siguiente paso. Revisa ingresos de almacén e incidencias. Cierra tu sesión con <b>Salir</b>."
+      ],
+      [
+        "note",
+        "Ejemplo de relevo",
+        "«Despacho 901. Recibidos 500 kg en el punto intermedio. Falta planificar el tramo final a Mérida. El almacén aún debe confirmar el ingreso de los 300 kg adicionales»."
+      ]
+    ]
+  ]
+]
