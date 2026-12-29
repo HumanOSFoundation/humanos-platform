@@ -3,7 +3,7 @@
   "name": "HumanOS · Piloto",
   "short_name": "HumanOS",
   "lang": "es",
-  "description": "Prueba privada para solicitar ayuda y guardar el comprobante. Solo datos ficticios.",
+  "description": "Prueba privada para solicitar y ofrecer ayuda con datos ficticios.",
   "start_url": "./inicio.html",
   "scope": "./",
   "display": "standalone",

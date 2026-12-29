@@ -389,6 +389,12 @@ header{flex-wrap:wrap}
 .gate p{font-size:16px;color:var(--muted)}
 .gate p.fine{font-size:14px}
 .gate .field,.gate .primary{margin:0}
+.install-help{border:1px solid #a7d8d2;border-radius:14px;background:#edf9f7;color:#075c59}
+.install-help summary{min-height:48px;padding:12px 14px}
+.install-help[open] summary svg{transform:none}
+.install-help>div{padding:6px 14px 14px}
+.gate .install-help p{font-size:15px;line-height:1.45;padding:0;margin:0}
+.install-help p+p,.gate .install-help .primary{margin-top:10px}
 .gate input{display:block;width:100%;margin-top:7px;padding:12px;border-radius:12px;background:white;border:1px solid #9fbdc7;min-height:49px;font-size:16px}
 .specific{margin-top:19px}
 .specific h3{font-size:15px;margin-bottom:9px}

@@ -352,7 +352,7 @@ function failed(err){
  t('No pudimos confirmar la conexión. Comprueba la señal e inténtalo de nuevo.','Could not confirm the connection. Check your connection and retry.')
 }
 function gate(){
- return '<div class="gate">'+art('ShieldCheck')+'<h2>'+t('Piloto privado','Private pilot')+'</h2><p>'+t('Envía una solicitud ficticia y consulta tu comprobante. Esta prueba no envía avisos ni moviliza ayuda.','Submit a sample request and view your confirmation. This pilot does not send notifications or dispatch aid.')+'</p><label class="field">'+t('Código de activación del piloto','Pilot activation code')+'<input id="activation" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="36" placeholder="'+t('Pega el código privado','Paste your private code')+'"></label>'+message()+primary('activate',busy?t('Comprobando…','Checking…'):t('Activar en este dispositivo','Activate on this device'),!busy)+'<p class="fine">'+t('Usa el código de la tarjeta privada de HumanOS. Necesitas conexión la primera vez.','Use the code on your private HumanOS card. An internet connection is needed the first time.')+'</p></div>'
+ return '<div class="gate">'+art('ShieldCheck')+'<h2>'+t('Piloto privado','Private pilot')+'</h2><p>'+t('Prueba cómo solicitar y ofrecer ayuda con datos ficticios. Esta prueba no envía avisos ni moviliza ayuda.','Try requesting and offering help with fictional data. This pilot does not send notifications or dispatch aid.')+'</p>'+androidInstall()+'<label class="field">'+t('Código de activación del piloto','Pilot activation code')+'<input id="activation" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="36" placeholder="'+t('Pega el código privado','Paste your private code')+'"></label>'+message()+primary('activate',busy?t('Comprobando…','Checking…'):t('Activar en este dispositivo','Activate on this device'),!busy)+'<p class="fine">'+t('Usa el código de la tarjeta privada de HumanOS. Necesitas conexión la primera vez.','Use the code on your private HumanOS card. An internet connection is needed the first time.')+'</p></div>'
 }
 async function activate(code){
  if(!code||busy)return
@@ -453,11 +453,27 @@ async function submit(){
  }finally{busy=false;render()}
 }
 
+let installedHere=false
+const canInstall=()=>!installedHere&&!window.matchMedia('(display-mode: standalone)').matches&&!navigator.standalone
+const androidGuide=()=>t('En Chrome, toca ⋮ → Instalar y crear acceso directo → Instalar. En algunas versiones, toca «Añadir a la pantalla de inicio» y luego «Instalar».','In Chrome, tap ⋮ → Install and create shortcut → Install. In some versions, tap Add to Home screen, then Install.')
+function androidInstall(){
+ if(!canInstall()||!/Android/i.test(navigator.userAgent))return ''
+ return '<details class="install-help"><summary>'+t('Instalar HumanOS en Android','Install HumanOS on Android')+icon('Download',18)+'</summary><div><p>'+androidGuide()+'</p><p>'+t('Abre el icono de HumanOS y activa el piloto con tu código privado.','Open the HumanOS icon and activate the pilot with your private code.')+'</p><div id="installAction">'+installButton()+'</div></div></details>'
+}
+function installButton(){
+ return canInstall()&&installPrompt?primary('installNow',t('Instalar ahora','Install now')):''
+}
+function updateInstall(){
+ if(page==='gate'&&$('installAction')){
+  if(!canInstall())$('installAction').closest('details').remove()
+  else $('installAction').innerHTML=installButton()
+ }else if(page==='install'||page==='home'&&!canInstall())render(true)
+}
 function installation(){
  return heading(t('Inicio','Home'))+intro(t('Instalar HumanOS','Install HumanOS'),t('Esta es una prueba privada. La primera vez necesitas conexión.','This is a private pilot. Connect to the internet for the first visit.'))+
  '<div class="block"><h3>iPhone · Safari</h3><p>'+t('Abre este enlace en Safari y pulsa Compartir. Elige «Añadir a pantalla de inicio» y confirma. Si aparece «Abrir como app web», actívalo.','Open this link in Safari and tap Share. Choose Add to Home Screen and confirm. Turn on Open as Web App if shown.')+'</p></div>'+
- '<div class="block"><h3>Android · Chrome</h3><p>'+t('Abre el menú ⋮ y elige «Añadir a pantalla de inicio» o «Instalar aplicación».','Open the ⋮ menu and choose Add to Home screen or Install app.')+'</p></div>'+
- (installPrompt?primary('installNow',t('Instalar ahora','Install now')):'')+
+ '<div class="block"><h3>Android · Chrome</h3><p>'+androidGuide()+'</p></div>'+
+ installButton()+
  tip(t('Instala antes de enviar. El navegador y la aplicación pueden guardar las pruebas por separado. Conserva tu tarjeta de activación.','Install before submitting. Browser and app storage may be separate. Keep your activation card.'))+
  '<p class="fine installed">'+(offlineReady?t('Pantallas disponibles sin conexión.','Screens ready offline.'):t('Aún no se confirmó el uso sin conexión.','Offline access has not been confirmed.'))+'</p>'
 }
@@ -480,7 +496,7 @@ function render(keep=false){
  $('nav').setAttribute('aria-label',t('Menú principal','Main menu'))
  $('nav').innerHTML=[['home','House',t('Inicio','Home')],['guide','Info',aboutTitle()],['team','LogIn',t('Acceso HumanOS','Access HumanOS')]].map(([code,ic,title])=>action(code,'<span>'+icon(ic,22)+'</span>'+title,page===code?'active':'',page===code?'aria-current="page"':'')).join('')
  $('nav').hidden=!['home','guide','team','offer','offerReview','donate'].includes(page)
- const install=page==='home'&&!window.matchMedia('(display-mode: standalone)').matches&&!navigator.standalone
+ const install=page==='home'&&canInstall()
  $('demo').innerHTML=icon('ShieldCheck',15)+t('Prueba · Sin atención real','Pilot · No real response')+(install?action('install',icon('Download',15)+t('Instalar','Install'),'install'):'')
  const build={gate,home,need,catalog,where:locationForm,reviewNeed,waiting,track,details,donate,team,guide,install:installation}
  root.innerHTML=page==='home'?home():'<article class="route-'+page+'">'+build[page]()+'</article>'
@@ -545,6 +561,13 @@ document.addEventListener('click',async e=>{
  const [a,v,x,z]=btn.dataset.action.split(':')
  if(a==='es'||a==='en'){lang=a;notice='';if(accessKey)persist();render(true);return}
  if(a==='activate')return activate($('activation').value.trim())
+ if(a==='installNow'&&installPrompt&&canInstall()){
+  const prompt=installPrompt
+  installPrompt=null
+  try{await prompt.prompt()}catch{/* The manual Chrome instructions stay available. */}
+  updateInstall()
+  return
+ }
  if(!accessKey)return
  notice=''
  if(a==='topic'){if(!topic)indexTop=$('view').scrollTop;topic=v;render();return}
@@ -555,7 +578,6 @@ document.addEventListener('click',async e=>{
   if(db)db.transaction('state','readwrite').objectStore('state').delete('offers')
   go('gate');return
  }
- if(a==='installNow'&&installPrompt){await installPrompt.prompt();installPrompt=null;return}
  if(a==='catalog'||a==='category'){catOpen=v||'';go('catalog');if(v)bring(document.querySelector('#view [data-action="expand:'+v+'"]'));return}
  if(a==='expand'){catOpen=catOpen===v?'':v;render(true);bring(document.querySelector('#view [data-action="expand:'+v+'"]'));return}
  if(a==='toggle'){draft.items=choose(draft.items,v);delete draft.spec[v];syncLocations();persist();render(true);return}
@@ -586,13 +608,14 @@ document.addEventListener('click',async e=>{
 })
 window.addEventListener('keydown',e=>{
  if(busy||e.target instanceof HTMLSelectElement)return
- if(page==='gate'&&e.key==='Enter')return activate($('activation').value.trim())
+ if(page==='gate'&&e.key==='Enter'&&e.target.id==='activation')return activate($('activation').value.trim())
  if(e.key==='Escape'){if(page==='guide')return returnFromAbout();go(({catalog:'need',where:'need',reviewNeed:'where',details:'track',offerReview:'offer'})[page]||'home')}
 })
 window.addEventListener('online',connection)
 window.addEventListener('offline',connection)
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;if(page==='install')render(true)})
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;updateInstall()})
+window.addEventListener('appinstalled',()=>{installedHere=true;installPrompt=null;updateInstall()})
 async function start(){
  const activation=location.hash.startsWith('#pilot=')?location.hash.slice(7):''
  if(activation)history.replaceState(null,'',location.pathname)
