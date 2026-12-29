@@ -1,0 +1,32 @@
+{
+  "id": "./inicio.html",
+  "name": "HumanOS · Piloto",
+  "short_name": "HumanOS",
+  "lang": "es",
+  "description": "Prueba privada de solicitud y seguimiento de ayuda humanitaria. Solo datos ficticios.",
+  "start_url": "./inicio.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f8f8",
+  "theme_color": "#072c40",
+  "icons": [
+    {
+      "src": "./icon192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "./mask512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ]
+}
