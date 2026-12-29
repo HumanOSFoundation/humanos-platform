@@ -6,6 +6,7 @@ import type {SignalMediaFile} from '@/lib/humanitarian-signals'
 import intakeRules from './verification-fields.json'
 import catalog from './ops-catalog.json'
 import Intelligence from './Intelligence'
+import UserGuide from './UserGuide'
 import CaseEvidence from './CaseEvidence'
 import './ops.css'
 type Values=Record<string,string>
@@ -114,7 +115,9 @@ void (async()=>{try{const r=await rpc('hos_operations_v3',{p:{action:'detail',id
 if(!data?.archive.includes(x))void (async()=>{const r=await db.rpc('humanos_signal_media',{p_references:[x.ref]});if(active)files(r.error?null:r.data?.filter(m=>m.reference===x.ref&&m.bucket===(x.kind==='NEED'?'need-evidence':'capability-evidence'))||[])})()
 return()=>{active=false}},[view,id,data?.rev])
 const link=(r:string,title:ReactNode)=><a href={'#'+r} className="pill">{title} →</a>
-const head=<header><a href="#home"><strong>Human<span>OS</span></strong>　{t('Centro de operaciones','Operations Center')}</a><small>{data&&date(data.at)}</small><button onClick={()=>{localStorage.setItem('hos-locale',en?'es':'en');language(!en)}}>{en?'Español':'English'}</button><button onClick={()=>void reload()}>{t('Actualizar','Refresh')}</button><button onClick={async()=>{const result=await db.auth.signOut({scope:'local'});if(result.error){alert(t('No se pudo cerrar la sesión. Vuelve a intentarlo.','Sign out failed. Please retry.'));return}location.reload()}}>{t('Salir','Sign out')}</button></header>
+const guideStart=({map:3,emergencies:4,needs:5,linked:6,offers:8,compare:9,match:10,assigned:10,stock:12,jobs:13,evidence:16,closed:17,archive:18} as Record<string,number>)[view] ??
+  (view==='record'?(data?.sources.find(x=>x.id===id)?.kind==='CAPABILITY'?8:6):view==='move'?(data?.moves.find(x=>x.id===id)?.stage==='plan'?11:13):2)
+const head=<header><a href="#home"><strong>Human<span>OS</span></strong>　{t('Centro de operaciones','Operations Center')}</a><small>{data&&date(data.at)}</small><button onClick={()=>{localStorage.setItem('hos-locale',en?'es':'en');language(!en)}}>{en?'Español':'English'}</button><button onClick={()=>void reload()}>{t('Actualizar','Refresh')}</button><UserGuide en={en} start={guideStart}/><button onClick={async()=>{const result=await db.auth.signOut({scope:'local'});if(result.error){alert(t('No se pudo cerrar la sesión. Vuelve a intentarlo.','Sign out failed. Please retry.'));return}location.reload()}}>{t('Salir','Sign out')}</button></header>
 if(!data)return <main className="ops">{head}<p>{error?t('No se pudieron verificar los datos. Vuelve a intentar.','Could not verify data. Retry.'):t('Consultando Supabase…','Reading Supabase…')}</p></main>
 const board=data,{sources,lines,cases,moves,audit,archive}=board
 const src=(i:number)=>sources.find(x=>x.id===i),line=(i:number)=>lines.find(x=>x.id===i),cs=(i?:number)=>cases.find(c=>c.id===i)
