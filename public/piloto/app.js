@@ -15,15 +15,6 @@ function select(id,label,list,value,empty){
  return '<label class="field">'+label+'<span class="picker"><select id="'+id+'" aria-label="'+label+'"><option value="">'+empty+'</option>'+list.map(v=>'<option value="'+v.id+'" '+(v.id===value?'selected':'')+'>'+v[lang]+'</option>').join('')+'</select>'+icon('ChevronDown',19)+'</span></label>'
 }
 
-function offer(){
- return back()+intro(t('Ofrecer ayuda','Offer Help'),t('Puedes ofrecer más de un tipo de ayuda a la vez.','You can offer several types of help at once.'))+
- select('provider',t('¿Quién ofrece la ayuda?','Who is offering help?'),providers,provider,t('Elige una opción','Choose one'))+
- '<h3 class="subtitle">'+t('¿Qué puedes ofrecer?','What can you offer?')+'</h3><div class="choices">'+areas.map(o=>{
- const on=offers.includes(o.id)
- return action('area:'+o.id,'<b>'+(on?icon('Check',17):'')+'</b>'+o[lang],'choice',press(on))
- }).join('')+'</div>'+primary('review',t('Ver resumen de prueba','Preview summary'),provider&&offers.length)
-}
-
 function switcher(data,active){return '<div class="switch">'+data.map(([id,label])=>action(id,label,'',press(active===id))).join('')+'</div>'}
 function donate(){
  return back()+intro(t('Donar','Donate'),t('Tu aporte ayuda a HumanOS, Inc. a coordinar la ayuda humanitaria.','Your contribution helps HumanOS, Inc. coordinate humanitarian aid.'))+
@@ -189,7 +180,7 @@ function topicBody(id){
   p('Ayudamos a las comunidades a comunicar sus necesidades y a las organizaciones a coordinar suministros, transporte y servicios.','We help communities report their needs and help organizations coordinate supplies, transport and services.')+
   h('Cómo comprobamos los resultados','How we verify outcomes')+
   p('En cada caso distinguimos los recursos asignados de los que se recibieron. Así podemos identificar qué necesidades siguen pendientes.','For each case, we track what was allocated separately from what was received. That helps us identify which needs remain unmet.')+
-  tip(t('El piloto solo registra solicitudes ficticias.','The pilot only records fictional requests.'))+
+  tip(t('El piloto solo registra solicitudes y ofertas ficticias.','The pilot only records fictional requests and offers.'))+
   link('our-work','Explorar nuestra labor','Explore our work')
  case 'tech':return h('Un registro por solicitud','A record for each request')+
   p('La referencia de una solicitud permite seguir cada necesidad, las ofertas vinculadas y el avance de las entregas.','A request reference connects each need to related offers and delivery updates.')+
@@ -297,11 +288,6 @@ function frequentQuestions(){
  return '<h3 class="faqTitle">'+t('Preguntas frecuentes','Frequently asked questions')+'</h3>'+
  faqs.map(([q,a],i)=>'<details data-faq="'+i+'" name="faq" '+(faq===i?'open':'')+'><summary>'+q+icon('ChevronDown',18)+'</summary><p>'+a+'</p></details>').join('')
 }
-function offerReview(){
- return heading(t('Editar oferta','Edit offer'),'offer')+intro(t('Resumen de prueba','Preview summary'),t('No se ha enviado una oferta.','No offer has been submitted.'))+
- '<div class="block"><span class="chip">'+t('Oferta','Offer')+'</span><h3>'+nameOf(providers,provider)+'</h3><ul>'+offers.map(id=>'<li>'+nameOf(areas,id)+'</li>').join('')+'</ul></div>'+
- action('offer',t('Editar selección','Edit selection'),'secondary')+primary('home',t('Volver al inicio','Back to home'))
-}
 
 function bring(el){
  if(!el)return
@@ -320,7 +306,7 @@ const sites=()=>CATALOG.pilotPlaces.map(p=>({...p,es:p.city+' · '+countryES.of(
 const baseLocation=()=>({site:'',size:'',priority:'',groups:[],access:'',items:[]})
 const empty=()=>({event:'',items:[],locations:[baseLocation()],channel:'',applicant:'',spec:{}})
 let lang='es',page='gate',catOpen='',draft=empty(),pending=null,receipt=null
-let provider='',offers=[],kind='card',role='amb',faq=0,notice='',groupDetail=-1,files=[],openId='',urls=[]
+let kind='card',role='amb',faq=0,notice='',groupDetail=-1,files=[],openId='',urls=[]
 let accessKey='',db,busy=false,storable=false,installPrompt,offlineReady=false,activeRequest='',historyList=[],saving=Promise.resolve()
 const remembered=()=>({lang,accessKey,draft,pending,files,historyList})
 const guardText=(s)=>String(s).replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';')
@@ -496,7 +482,7 @@ function render(keep=false){
  $('nav').hidden=!['home','guide','team','offer','offerReview','donate'].includes(page)
  const install=page==='home'&&!window.matchMedia('(display-mode: standalone)').matches&&!navigator.standalone
  $('demo').innerHTML=icon('ShieldCheck',15)+t('Prueba · Sin atención real','Pilot · No real response')+(install?action('install',icon('Download',15)+t('Instalar','Install'),'install'):'')
- const build={gate,home,need,catalog,where:locationForm,reviewNeed,waiting,track,details,offer,offerReview,donate,team,guide,install:installation}
+ const build={gate,home,need,catalog,where:locationForm,reviewNeed,waiting,track,details,donate,team,guide,install:installation}
  root.innerHTML=page==='home'?home():'<article class="route-'+page+'">'+build[page]()+'</article>'
  if(keep){
   const target=(id&&$(id))||(act&&[...document.querySelectorAll('button[data-action]')].find(b=>b.dataset.action===act))
@@ -550,7 +536,6 @@ document.addEventListener('change',e=>{
  if(['site','size','priority','access'].includes(field))draft.locations[+i][field]=v
  else if(['channel','event','applicant'].includes(field))draft[field]=v
  else if(field==='spec')setDetail(i,key,v)
- else if(field==='provider')provider=v
  else return
  notice='';persist();render(true)
 })
@@ -566,7 +551,9 @@ document.addEventListener('click',async e=>{
  if(a==='about-back'){returnFromAbout();return}
  if(a==='reset'){
   if(!confirm(t('¿Borrar datos y acceso de este dispositivo? Perderás los borradores y los comprobantes locales. Los registros en pruebas se conservan.','Clear device data and access? Drafts and saved confirmations will be lost. Test records on the server will remain.')))return
-  draft=empty();pending=null;receipt=null;historyList=[];files=[];accessKey='';provider='';offers=[];openId='';catOpen='';groupDetail=-1;await persist();go('gate');return
+  draft=empty();pending=null;receipt=null;historyList=[];files=[];accessKey='';openId='';catOpen='';groupDetail=-1;await persist()
+  if(db)db.transaction('state','readwrite').objectStore('state').delete('offers')
+  go('gate');return
  }
  if(a==='installNow'&&installPrompt){await installPrompt.prompt();installPrompt=null;return}
  if(a==='catalog'||a==='category'){catOpen=v||'';go('catalog');if(v)bring(document.querySelector('#view [data-action="expand:'+v+'"]'));return}
@@ -592,11 +579,10 @@ document.addEventListener('click',async e=>{
  if(a==='send'||a==='retry')return submit()
  if(a==='editPending'&&pending?.editable){pending=null;persist();go('where');return}
  if(a==='open'){activeRequest=v;return go('details')}
- if(a==='area'){offers=choose(offers,v);render(true);return}
+ if(a==='offer'){await persist();location.assign('./offer.html');return}
  if(a==='bank'||a==='card'){kind=a;render(true);return}
  if(a==='amb'||a==='ops'){role=a;render(true);return}
- if(a==='review'&&provider&&offers.length){go('offerReview');return}
- if(['home','need','where','offer','track','donate','team','guide','install'].includes(a))go(a)
+ if(['home','need','where','track','donate','team','guide','install'].includes(a))go(a)
 })
 window.addEventListener('keydown',e=>{
  if(busy||e.target instanceof HTMLSelectElement)return
@@ -605,6 +591,7 @@ window.addEventListener('keydown',e=>{
 })
 window.addEventListener('online',connection)
 window.addEventListener('offline',connection)
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;if(page==='install')render(true)})
 async function start(){
  const activation=location.hash.startsWith('#pilot=')?location.hash.slice(7):''
