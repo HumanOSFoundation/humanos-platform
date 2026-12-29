@@ -1,4 +1,4 @@
-const prefix='hos-pilot-v4-',cacheName=prefix+'5726cf47028418'
+const prefix='hos-pilot-v4-',cacheName=prefix+'8a0f4d7bbcfa9b'
 const assets=["inicio.html","app.js","style.css","manifest.webmanifest","brand.png","icon192.png","icon512.png","mask512.png","apple.png"].map(path=>new URL(path,self.registration.scope).href)
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(cacheName)

@@ -116,7 +116,9 @@ function toNeed(q,c) {
   }
   return r
  })
- return {pilot:true,kind:'need',version:c.version,emergency:event.id,applicant:who.id,channel:how.id,items,locations}
+ // A retry from a previous build must retain its original payload.
+ if(q.lang!==undefined)must(q.lang==='es'||q.lang==='en')
+ return {pilot:true,kind:'need',version:c.version,emergency:event.id,applicant:who.id,channel:how.id,items,locations,...(q.lang?{lang:q.lang}:{})}
 }
 
 // Institutional material is bundled with the demo. Only an explicit link opens the public site.
@@ -212,7 +214,7 @@ function topicBody(id){
  case 'privacy':return h('Uso de esta prueba','Using this preview')+
   p('Ingresa solo datos y archivos ficticios. Las solicitudes de prueba se guardan en un entorno separado. No se despachan recursos ni se realizan cobros.','Only use fictional data and test files. Pilot requests go to a separate environment. No aid is dispatched and no payments are made.')+
   h('Tus datos en esta pestaña','Your data in this tab')+
-  p('Tu borrador y el acceso al seguimiento se guardan en este dispositivo. Reiniciar borra el acceso local, pero no los envíos ya registrados en pruebas.','Your draft and access to tracking are saved on this device. Resetting clears local access but does not delete submitted test records.')+
+  p('Tu borrador y los comprobantes se guardan en este dispositivo. Borrar los datos locales conserva los envíos registrados en pruebas.','Your draft and confirmations are saved on this device. Clearing device data leaves submitted test records on the server.')+
   h('Cuando visitas nuestra web','When you visit our website')+
   p('Los enlaces externos abren la web oficial. Consulta cómo HumanOS trata los datos de contacto, las ubicaciones y los archivos que envías allí.','External links open our official website. Read how HumanOS handles contact details, locations and files submitted there.')+
   link('privacy-policy','Leer la política de privacidad','Read the privacy policy')
@@ -224,10 +226,10 @@ const sub=(n,prev)=>'<div class="step">'+action(prev,icon('ChevronLeft',22)+(n==
 const foot=(content)=>'<div class="foot">'+content+'</div>'
 const message=()=>notice?'<div class="notice" role="alert">'+icon('CircleAlert',19)+'<strong>'+notice+'</strong></div>':''
 function home(){
- const tracking=pending?t('Pendiente de envío','Not sent yet'):receipt?t('Consultar estado','Check status'):draft.items.length||draft.event?t('Borrador sin enviar','Unsent draft'):t('Revisa el estado de la ayuda','Check your request status')
+ const tracking=pending?t('Pendiente de envío','Not sent yet'):receipt?t('Consultar comprobante','View confirmation'):draft.items.length||draft.event?t('Borrador sin enviar','Unsent draft'):t('Borradores y comprobantes','Drafts and confirmations')
  const cards=[
  ['need','HandHeart',t('Solicitar ayuda','Request Help'),pending?t('Retomar envío pendiente','Resume pending submission'):(draft.items.length||draft.event)?t('Continuar mi borrador','Resume draft'):t('Datos ficticios','Sample data only')],
- ['track',pending?'WifiOff':'FileSearch',t('Ver mi solicitud','Track My Request'),tracking],
+ ['track',pending?'WifiOff':'FileSearch',t('Ver mi solicitud','View My Request'),tracking],
  ['offer','PackageOpen',t('Ofrecer ayuda','Offer Help'),t('Bienes, transporte o servicios','Supplies, transport or services')]]
  return '<div class="front"><h2>'+t('¿Qué necesitas?','What do you need?')+'</h2><div class="warning">'+icon('CircleAlert',23)+'<div><strong>'+t('¿Hay peligro inmediato?','In immediate danger?')+'</strong><p>'+t('Llama al servicio local de emergencias.','Call local emergency services.')+'</p></div></div><div class="actions">'+cards.map(([a,ic,title,body])=>action(a,art(ic)+'<span class="copy"><strong>'+title+'</strong><small>'+body+'</small></span><span class="arr">'+icon('ArrowRight',22)+'</span>','tile '+a+(a==='track'&&pending?' waiting':''))).join('')+
  action('donate',icon('Heart',23)+'<strong>'+t('Donar','Donate')+'</strong>'+icon('ChevronRight',21),'gift')+'</div></div>'
@@ -289,8 +291,8 @@ function frequentQuestions(){
  const faqs=[
   [t('¿Qué hago si hay peligro inmediato?','What if I am in immediate danger?'),t('Llama al servicio local de emergencias. HumanOS coordina ayuda humanitaria y no garantiza un rescate inmediato.','Call local emergency services. HumanOS coordinates humanitarian aid and cannot guarantee immediate rescue.')],
   [t('¿Cómo pido varias ayudas?','How do I request several types of help?'),t('Pulsa Solicitar ayuda, elige una emergencia y marca lo que necesites. En Ver todas las opciones puedes abrir cada categoría y elegir varias subcategorías.','Tap Request Help, choose an emergency and select the items you need. View all options lets you open categories and choose multiple items.')],
-  [t('¿Y si pierdo la señal?','What if I lose my connection?'),t('Retoma el envío en Ver mi solicitud. Reintentar conserva la misma referencia si el servidor ya recibió tu prueba.','Resume from Track My Request. Retrying keeps the same reference if the server received your test.')],
-  [t('¿Asignada significa entregada?','Does allocated mean delivered?'),t('La asignación reserva recursos. El traslado empieza cuando se confirma la salida. Cada necesidad se actualiza por separado.','Allocation reserves resources. Transport starts when departure is confirmed. Each need has its own status.')],
+  [t('¿Y si pierdo la señal?','What if I lose my connection?'),t('Retoma el envío en Ver mi solicitud. Reintentar conserva la misma referencia si el servidor ya recibió tu prueba.','Resume from View My Request. Retrying keeps the same reference if the server received your test.')],
+  [t('¿Cuándo me escribe HumanOS?','When does HumanOS email me?'),t('En solicitudes reales con correo registrado, te avisamos cuando vinculamos tu solicitud a un caso y cuando lo cerramos. La vinculación no garantiza la entrega de ayuda. El piloto no envía correos.','For real requests with an email address, we email you when we link your request to a case and when we close it. Linking a request does not guarantee aid. This pilot does not send emails.')],
   [t('¿Dónde se guarda mi prueba?','Where is my test stored?'),t('El borrador y tu acceso se guardan en este dispositivo. Al enviar, la prueba y sus adjuntos van a un entorno aislado de HumanOS. Usa solo archivos ficticios.','Drafts and access stay on this device. Submitted tests and files go to an isolated HumanOS environment. Only use fictional files.')]]
  return '<h3 class="faqTitle">'+t('Preguntas frecuentes','Frequently asked questions')+'</h3>'+
  faqs.map(([q,a],i)=>'<details data-faq="'+i+'" name="faq" '+(faq===i?'open':'')+'><summary>'+q+icon('ChevronDown',18)+'</summary><p>'+a+'</p></details>').join('')
@@ -364,7 +366,7 @@ function failed(err){
  t('No pudimos confirmar la conexión. Comprueba la señal e inténtalo de nuevo.','Could not confirm the connection. Check your connection and retry.')
 }
 function gate(){
- return '<div class="gate">'+art('ShieldCheck')+'<h2>'+t('Piloto privado','Private pilot')+'</h2><p>'+t('Prueba el envío y el seguimiento de una solicitud ficticia. Esta versión no genera alertas ni moviliza ayuda.','Test a fictional aid request and check its status. This version does not send alerts or dispatch aid.')+'</p><label class="field">'+t('Código de activación del piloto','Pilot activation code')+'<input id="activation" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="36" placeholder="'+t('Pega el código privado','Paste your private code')+'"></label>'+message()+primary('activate',busy?t('Comprobando…','Checking…'):t('Activar en este dispositivo','Activate on this device'),!busy)+'<p class="fine">'+t('Usa el código de la tarjeta privada de HumanOS. Necesitas conexión la primera vez.','Use the code on your private HumanOS card. An internet connection is needed the first time.')+'</p></div>'
+ return '<div class="gate">'+art('ShieldCheck')+'<h2>'+t('Piloto privado','Private pilot')+'</h2><p>'+t('Envía una solicitud ficticia y consulta tu comprobante. Esta prueba no envía avisos ni moviliza ayuda.','Submit a sample request and view your confirmation. This pilot does not send notifications or dispatch aid.')+'</p><label class="field">'+t('Código de activación del piloto','Pilot activation code')+'<input id="activation" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="36" placeholder="'+t('Pega el código privado','Paste your private code')+'"></label>'+message()+primary('activate',busy?t('Comprobando…','Checking…'):t('Activar en este dispositivo','Activate on this device'),!busy)+'<p class="fine">'+t('Usa el código de la tarjeta privada de HumanOS. Necesitas conexión la primera vez.','Use the code on your private HumanOS card. An internet connection is needed the first time.')+'</p></div>'
 }
 async function activate(code){
  if(!code||busy)return
@@ -415,38 +417,26 @@ function track(){
  if(pending)return waiting()
  const unfinished=draft.event||draft.items.length
  const reports=historyList.map(({data})=>action('open:'+data.ref,'<span><b>'+stamp(data.received)+'</b><small>'+data.ref+'</small></span>'+icon('ChevronRight',18),'report')).join('')
- return heading(t('Inicio','Home'))+intro(t('Ver mi solicitud','Track My Request'),t('Consulta las pruebas guardadas en este dispositivo. La referencia por sí sola no permite consultarlas.','View test requests saved on this device. A reference alone cannot open a request.'))+
+ return heading(t('Inicio','Home'))+intro(t('Mis solicitudes','My requests'),t('Aquí se guardan los comprobantes de las solicitudes enviadas desde este dispositivo.','Find confirmations for requests submitted on this device.'))+
  (unfinished?'<div class="block"><h3>'+t('Borrador sin enviar','Unsent draft')+'</h3>'+primary('need',t('Continuar mi borrador','Resume draft'))+'</div>':'')+
  (reports||(!unfinished?'<div class="block"><h3>'+t('Todavía no hay solicitudes','No requests yet')+'</h3>'+primary('need',t('Solicitar ayuda','Request Help'))+'</div>':''))+message()
 }
 function details(){
  const entry=historyList.find(e=>e.data.ref===activeRequest)
  if(!entry)return track()
- const {data,request,updated,fileCount}=entry
- return heading(t('Mis solicitudes','My requests'),'track')+'<div class="success"><span class="caps">'+t('Prueba · Sin atención real','Test · No aid dispatched')+'</span><h2 class="row">'+icon('CircleCheck',23)+t('Solicitud recibida','Request received')+'</h2><strong class="ref">'+data.ref+'</strong><p>'+stamp(data.received)+' · '+fileCount+t(' archivos',' files')+'</p></div>'+
- '<h2 class="state-title">'+t('Estado por necesidad','Status by need')+'</h2><p class="fine">'+t('Última consulta','Last checked')+' · '+stamp(updated)+'</p>'+
- data.stages.map(s=>'<div class="block status"><h3 class="row">'+icon(I[cat(s.need)],22)+desc(s.need)+'</h3><p>'+nameOf(sites(),request.locations[+s.location.slice(1)-1].site)+'</p><b>'+({received:t('Recibida en pruebas','Received in pilot'),reviewed:t('Revisada','Reviewed'),assigned:t('Asignada','Allocated'),transit:t('En tránsito','In transit'),delivered:t('Entregada','Delivered')})[s.stage]+'</b></div>').join('')+
- message()+primary('refresh',busy?t('Actualizando…','Checking…'):t('Actualizar estado','Refresh status'),!busy)+
- '<details><summary>'+t('Resumen original','Original summary')+icon('ChevronDown',18)+'</summary>'+cardsFor(request)+'</details>'+action('home',t('Volver al inicio','Back to home'),'secondary')
+ const {data,request,fileCount}=entry
+ const filesText=fileCount===1?t('1 archivo','1 file'):fileCount+t(' archivos',' files')
+ return heading(t('Mis solicitudes','My requests'),'track')+'<div class="success"><span class="caps">'+t('Comprobante de prueba','Test confirmation')+'</span><h2 class="row">'+icon('CircleCheck',23)+t('Solicitud recibida','Request received')+'</h2><strong class="ref">'+guardText(data.ref)+'</strong><p>'+stamp(data.received)+' · '+filesText+'</p></div>'+
+ '<section class="block notices"><h3 class="row">'+icon('Mail',21)+t('Avisos por correo','Email updates')+'</h3>'+
+ '<p>'+t('En una solicitud real con correo registrado, HumanOS te escribe en dos momentos.','For a real request with an email address, HumanOS emails you twice.')+'</p>'+
+ '<ul><li>'+t('Cuando vincula tu solicitud a un caso y empieza a trabajar en ella.','When we link your request to a case and start working on it.')+'</li>'+
+ '<li>'+t('Cuando cierra ese caso.','When we close that case.')+'</li></ul>'+
+ '<p class="pilotOnly">'+t('Esta prueba no envía correos.','This pilot does not send emails.')+'</p></section>'+
+ '<details><summary>'+t('Ver lo que solicité','View my request')+icon('ChevronDown',18)+'</summary>'+cardsFor(request)+'</details>'+action('home',t('Volver al inicio','Back to home'),'secondary')
 }
-function checkResult(data,request){
- const expected=request.locations.flatMap((l,i)=>l.items.map(id=>'L'+(i+1)+'/'+id)).sort()
- if(!/^HOS-TEST-[0-9a-f-]{36}$/.test(data.ref)||!Number.isFinite(Date.parse(data.received))||!Array.isArray(data.stages)||
- data.stages.some(s=>!['received','reviewed','assigned','transit','delivered'].includes(s.stage))||
- JSON.stringify(data.stages.map(s=>s.location+'/'+s.need).sort())!==JSON.stringify(expected))throw Error('inconsistent')
-}
-async function refreshStatus(){
- if(busy||offline())return
- const entry=historyList.find(e=>e.data.ref===activeRequest)
- if(!entry)return
- busy=true;notice='';render(true)
- try{
-  const data=await rpc({action:'status',ref:entry.data.ref,secret:entry.secret})
-  checkResult(data,entry.request)
-  if(data.ref!==entry.data.ref)throw Error()
-  entry.data=data;entry.updated=Date.now();await persist()
- }catch(e){notice=failed(e)}
- finally{busy=false;render(true)}
+function receiptData({ref,received}){
+ if(typeof ref!=='string'||!/^HOS-TEST-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(ref)||typeof received!=='string'||!Number.isFinite(Date.parse(received)))throw Error('inconsistent')
+ return {ref,received}
 }
 function encode(f){return new Promise((ok,fail)=>{
  const reader=new FileReader()
@@ -458,7 +448,7 @@ async function submit(){
  if(busy)return
  if(!pending){
   try{toNeed(draft,CATALOG)}catch{return invalid(t('Revisa tus selecciones.','Review your selections.'))}
-  pending={request:structuredClone(draft),secret:secret(),editable:true}
+  pending={request:{...structuredClone(draft),lang},secret:secret(),editable:true}
  }
  busy=true;page='waiting';notice='';render()
  try{
@@ -467,9 +457,8 @@ async function submit(){
   const media=await Promise.all(files.map(encode))
   pending.editable=false
   if(!await persist())throw Error()
-  const data=await rpc({action:'submit',request:pending.request,secret:pending.secret,files:media})
-  checkResult(data,pending.request)
-  historyList.unshift({data,secret:pending.secret,request:pending.request,fileCount:files.length,updated:Date.now()})
+  const data=receiptData(await rpc({action:'submit',receiptOnly:true,request:pending.request,secret:pending.secret,files:media}))
+  historyList.unshift({data,request:pending.request,fileCount:files.length})
   receipt=data;activeRequest=data.ref;pending=null;draft=empty();files=[];openId='';groupDetail=-1;page='details'
   await persist()
  }catch(err){
@@ -576,7 +565,7 @@ document.addEventListener('click',async e=>{
  if(a==='topic'){if(!topic)indexTop=$('view').scrollTop;topic=v;render();return}
  if(a==='about-back'){returnFromAbout();return}
  if(a==='reset'){
-  if(!confirm(t('¿Borrar datos y acceso de este dispositivo? Perderás los borradores y el seguimiento local. Los registros en pruebas se conservan.','Clear device data and access? Drafts and local tracking will be lost. Test records on the server will remain.')))return
+  if(!confirm(t('¿Borrar datos y acceso de este dispositivo? Perderás los borradores y los comprobantes locales. Los registros en pruebas se conservan.','Clear device data and access? Drafts and saved confirmations will be lost. Test records on the server will remain.')))return
   draft=empty();pending=null;receipt=null;historyList=[];files=[];accessKey='';provider='';offers=[];openId='';catOpen='';groupDetail=-1;await persist();go('gate');return
  }
  if(a==='installNow'&&installPrompt){await installPrompt.prompt();installPrompt=null;return}
@@ -602,8 +591,7 @@ document.addEventListener('click',async e=>{
  if(a==='next-review')return validatePlaces()
  if(a==='send'||a==='retry')return submit()
  if(a==='editPending'&&pending?.editable){pending=null;persist();go('where');return}
- if(a==='open'){activeRequest=v;go('details');return refreshStatus()}
- if(a==='refresh')return refreshStatus()
+ if(a==='open'){activeRequest=v;return go('details')}
  if(a==='area'){offers=choose(offers,v);render(true);return}
  if(a==='bank'||a==='card'){kind=a;render(true);return}
  if(a==='amb'||a==='ops'){role=a;render(true);return}

@@ -409,6 +409,12 @@ header{flex-wrap:wrap}
 .route-details details .block{border:none;padding-top:0}
 .route-details details p{padding:0}
 .route-details .success .ref{font-size:15px}
+.route-details .notices{padding:16px;margin:16px 0}
+.notices h3{color:var(--sea)}
+.notices ul{margin:8px 0;padding-left:20px;font-size:15px;line-height:1.45}
+.notices li+li{margin-top:6px}
+.notices li::marker{color:var(--sea)}
+.notices p.pilotOnly{font-size:14px;font-weight:650;border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
 @media(min-width:601px){
  main{padding:14px 0}
  .surface{max-width:460px;height:calc(100dvh - 28px);max-height:930px;border-radius:25px;overflow:hidden;box-shadow:0 12px 60px #00293929}
